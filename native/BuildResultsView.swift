@@ -11,8 +11,8 @@ struct ResultCard: ViewModifier {
 @MainActor struct BuildResultsView: View {
     @ObservedObject var session: BuildSession
     var pastRuns: [BuildRecord] {
-        let saved = session.history.filter { $0.spec.root == session.root }
-        if let current = session.job,!saved.contains(where:{ $0.id == current.id }) { return [current]+saved }
+        let saved = session.history.filter { $0.spec.root == session.root && $0.id != session.job?.id }
+        if let current = session.job { return [current]+saved }
         return saved
     }
     var body: some View {
@@ -64,7 +64,8 @@ struct ResultCard: ViewModifier {
                             VStack(alignment:.leading,spacing:12) {
                                 Image(systemName:"doc.text.magnifyingglass").font(.system(size:28)).foregroundStyle(.secondary)
                                 Text("Your results will appear here").font(.title3).fontWeight(.medium)
-                                Text("Describe a change on the left, choose your checks, and start building. You can also open a past run above.").font(.body).foregroundStyle(.secondary)
+                                Text(session.status.isEmpty ? "Describe a change on the left, choose your checks, and start building." : session.status).font(.body).foregroundStyle(.secondary).textSelection(.enabled)
+                                if !pastRuns.isEmpty { Text("You can also open a saved run above.").font(.caption).foregroundStyle(.secondary) }
                             }.modifier(ResultCard())
                         }
                     }.padding(8).frame(maxWidth:.infinity,alignment:.leading).id("top")
@@ -87,7 +88,7 @@ struct ResultCard: ViewModifier {
                 if session.active { ProgressView().controlSize(.small) }
             }
             Text(job.resultsMessage).font(.body).foregroundStyle(.secondary).textSelection(.enabled)
-            if session.status != job.payload.message && !session.active {
+            if session.status != job.payload.message {
                 Text(session.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }
             if !session.active && !job.payload.checks.isEmpty {

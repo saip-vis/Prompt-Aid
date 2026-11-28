@@ -42,6 +42,7 @@ import SwiftUI
     }
     func loadDemo() {
         guard !active,!busy,let spec = demo?.spec else { return }
+        rememberCurrentRun()
         poll?.cancel();job = nil;events = [];diff = "";comparison = nil;verificationNotes = [:]
         root = spec.root;goal = spec.goal;constraints = spec.constraints.joined(separator:"\n")
         successCriteria = (spec.acceptanceCriteria ?? []).joined(separator:"\n");showCriteria = true
@@ -51,6 +52,7 @@ import SwiftUI
     }
     func newBuild() {
         guard !active,!busy else { return }
+        rememberCurrentRun()
         poll?.cancel();job = nil;events = [];diff = "";answer = "";verificationNotes = [:];comparison = nil
         useSuggestedChecks = true;approved = false;advanced = false
         status = "Update the goal and choose checks for a new build."
@@ -102,6 +104,7 @@ import SwiftUI
         }
     }
     func select(_ record: BuildRecord) {
+        rememberCurrentRun()
         comparison = nil;comparisonBaselineID = "";replayIndex = 0
         poll?.cancel();root = record.spec.root;goal = record.spec.goal;constraints = record.spec.constraints.joined(separator:"\n")
         maxTurns = record.spec.maxTurns;minutes = max(1,record.spec.maxSeconds/60);approved = false;successCriteria = (record.spec.acceptanceCriteria ?? []).joined(separator:"\n");verificationNotes = [:]
@@ -122,6 +125,11 @@ import SwiftUI
                 }
             }
         }
+    }
+    private func rememberCurrentRun() {
+        guard let current = job else { return }
+        if let index = history.firstIndex(where:{ $0.id == current.id }) { history[index] = current }
+        else { history.insert(current,at:0) }
     }
     func refresh() async throws {
         guard let client,let id = job?.id else { return }
