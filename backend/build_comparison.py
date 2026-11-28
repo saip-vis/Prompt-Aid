@@ -18,11 +18,11 @@ def compare(job,baseline_job=None):
         if not prior:raise ValueError('The selected baseline has no recorded evidence.')
         baseline=prior[-1];mode='cross_run'
         same=bool(job['payload'].get('base_commit')) and job['payload'].get('base_commit')==baseline_job['payload'].get('base_commit')
-        for key in ['goal','checks','acceptance_criteria','max_turns','max_seconds']:
-            same=same and job['spec'].get(key)==baseline_job['spec'].get(key)
+        for key in ['goal','checks','acceptance_criteria','max_turns','max_seconds','chat_context']:
+            same=same and job['spec'].get(key,'' if key=='chat_context' else None)==baseline_job['spec'].get(key,'' if key=='chat_context' else None)
         same=same and job['payload'].get('verification_pack',{}).get('sha256')==baseline_job['payload'].get('verification_pack',{}).get('sha256')
         notes.append('Cross-run results are observational. Worker model/settings are not pinned, so this is not a controlled model-quality comparison.')
-        if not same:notes.append('Starting code, checks, goal or budgets differ. Do not attribute the difference to Prompt Aid.')
+        if not same:notes.append('Starting code, checks, goal, chat context or budgets differ. Do not attribute the difference to Prompt Aid.')
     else:
         baseline=next((a for a in attempts if a['kind']=='baseline'),None);mode='within_run';same=baseline is not None
         notes.append('Starting code versus recorded worktree results on the same frozen examples. This does not compare Prompt Aid against an unaided LLM.')

@@ -87,3 +87,11 @@ class ChatContextTests(BuildFixture):
             self.assertEqual(rpc.sequence,0)
             with self.assertRaisesRegex(ValueError,'timed out'):rpc.call('thread/read',{'threadId':ID})
         finally:rpc.close();process.terminate();process.wait(timeout=2);process.stdin.close();process.stdout.close()
+
+    def test_cross_run_comparison_does_not_treat_different_chat_context_as_equal(self):
+        from backend.build_comparison import compare
+        job={'root':'project','spec':{'chat_context':'Earlier decision A'},'payload':{'base_commit':'same','attempts':[{'kind':'worker_result','label':'Measured result','checks':[]}]}}
+        other={**job,'spec':{'chat_context':'Earlier decision B'}}
+        self.assertFalse(compare(job,other)['comparable'])
+        self.assertTrue(any('chat context' in note for note in compare(job,other)['notes']))
+        self.assertTrue(compare({**job,'spec':{}},{**other,'spec':{'chat_context':''}})['comparable'])
