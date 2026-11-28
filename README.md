@@ -132,3 +132,7 @@ frozen source-backed examples, then records actual worker results, criterion-lin
 evidence, durations and reported tokens. Native comparison/replay is read-only
 and clearly labeled. See [demo setup and two-minute walkthrough](docs/creator-demo.md)
 and the [typed TypeScript API client](sdk/typescript/README.md).
+
+Protected offer checks also have a deterministic **check-strength audit** and
+explicitly approved **project correction memory**. New runs freeze active saved
+cases; old runs remain unchanged. See [scope and controls](docs/build-mode.md#check-strength-and-project-corrections).

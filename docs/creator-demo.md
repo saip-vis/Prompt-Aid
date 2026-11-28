@@ -125,3 +125,27 @@ nothing was merged into the original demo project.
 A prior real run exposed an accounting integration bug and is retained as failed
 history. It is not presented as a successful model comparison. The corrected run
 and its snapshots are available in the local app's project-scoped build history.
+
+### Optional: demonstrate checks that improve over time
+
+After the run, expand **Make your checks better → Check strength**. The validator
+should reject ten controlled wrong outputs and accept its valid control when all
+four rules are selected. These are deliberate audit probes, not ten real errors
+found in the coding worker's output.
+
+You can also use **Remember a correction…** to add a verified source/expected
+result. Call a made-up example fictional and describe it as a regression case,
+not as a previously observed model failure. The next build includes it; the
+current run keeps its original 12 messages / 48 assertions. Retire it when done
+if you want the original fixture count for your recording. These features are
+currently specific to the offer extractor schema.
+
+Validation of correction reuse: real signed-in run
+`41acf2cc-7457-4e0a-8060-48a3153170eb` froze the original 12 messages plus one
+explicitly approved fictional Marigold Media case (USD 1650, two Instagram reels,
+2027-01-07). Its measured baseline was 36/52 assertions; the real worker reached
+52/52 in one attempt (91.0 seconds of worker time). A service restart preserved
+the case. Recheck retained 52/52 with zero additional worker time. Retiring the
+case left that run's 13-message snapshot intact and removed it from future runs.
+Human criteria were deliberately left pending. This demonstrates persistence and
+snapshot reuse, not a controlled comparison against another coding assistant.

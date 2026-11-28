@@ -36,4 +36,14 @@ final class BuildModelsTests: XCTestCase {
         XCTAssertEqual(evidence.actual?.display,"budget: 2500")
         XCTAssertFalse(evidence.passed)
     }
+
+    func testAuditAndRegressionMemoryDecodeUnknownsWithoutDefaultingLabels() throws {
+        let json = #"{"id":"memory-one","body":"Please share rates","reason":"Keep unknowns","expected":{"budget":null,"currency":null,"deadline":null,"deliverables":[],"needs_review":true}}"#
+        let saved = try JSONDecoder().decode(RegressionCase.self,from:Data(json.utf8))
+        XCTAssertNil(saved.expected.budget);XCTAssertTrue(saved.expected.needsReview)
+        let report = #"{"status":"needs_attention","summary":"Valid controls rejected","faults_caught":10,"faults_total":10,"controls_accepted":0,"controls_total":1,"tests":[{"name":"Valid control","passed":false}]}"#
+        let audit = try JSONDecoder().decode(CheckStrengthAudit.self,from:Data(report.utf8))
+        XCTAssertEqual(audit.status,"needs_attention");XCTAssertEqual(audit.controlsAccepted,0)
+        XCTAssertFalse(audit.tests[0].passed)
+    }
 }

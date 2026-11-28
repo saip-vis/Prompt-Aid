@@ -17,8 +17,23 @@ test('client sends private auth headers, uses event cursors and reads comparison
   assert.ok(!requests[0][0].href.includes(token));
 });
 test('client handles service failures and bounded responses without echoing bodies',async()=>{
-  for(const response of [new Response('private detail',{status:401}),new Response('not json'),Response.json({value:'x'.repeat(256001)})]) {
+  for(const response of [new Response('private detail',{status:401}),new Response('not json'),Response.json({value:'x'.repeat(1000001)})]) {
     const client=new PromptAidClient('http://127.0.0.1:4318',token,{fetch:async()=>response});
     await assert.rejects(client.listBuilds(),error=>!error.message.includes(token)&&!error.message.includes('private detail'));
   }
+});
+test('correction APIs preserve explicit approval and project scope',async()=>{
+  const requests=[];
+  const client=new PromptAidClient('http://127.0.0.1:4318',token,{fetch:async(url,options)=>{
+    requests.push([url,options]);return Response.json({cases:[],retired:true,status:'passed'});}});
+  assert.throws(()=>client.rememberCorrection('job-1',{approved:false}));
+  assert.throws(()=>client.retireCorrection('memory-1','/project',{approved:false}));
+  await client.corrections('/project with spaces');
+  await client.rememberCorrection('job-1',{body:'USD 12',expected:{budget:12,currency:'USD',deadline:null,deliverables:[],needs_review:false},reason:'Verified amount',synthetic:true,approved:true});
+  await client.retireCorrection('memory-1','/project with spaces',{approved:true});
+  await client.auditChecks('job-1');
+  assert.equal(requests[0][0].searchParams.get('root'),'/project with spaces');
+  assert.equal(JSON.parse(requests[1][1].body).approved,true);
+  assert.equal(JSON.parse(requests[2][1].body).root,'/project with spaces');
+  assert.equal(requests[3][0].pathname,'/builds/job-1/audit');
 });

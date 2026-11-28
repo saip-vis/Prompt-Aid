@@ -34,7 +34,7 @@ export class PromptAidClient {
     const decoder=new TextDecoder();let text='',size=0;
     try {
       while (true) {const {done,value}=await reader.read();if(done)break;size+=value.byteLength;
-        if(size>256000){await reader.cancel();throw new Error('Service response exceeds the client limit.');}
+        if(size>1000000){await reader.cancel();throw new Error('Service response exceeds the client limit.');}
         text+=decoder.decode(value,{stream:true});}
       text+=decoder.decode();return JSON.parse(text) as T;
     } finally {reader.releaseLock();}
@@ -53,9 +53,24 @@ export class PromptAidClient {
   comparison(id:string,baselineID?:string):Promise<Comparison> {
     return this.#request(`/builds/${this.#id(id)}/comparison${baselineID ? '?baseline_id='+this.#id(baselineID) : ''}`);
   }
+  auditChecks(id:string):Promise<CheckAudit> {return this.#request(`/builds/${this.#id(id)}/audit`,'POST',{});}
+  corrections(root:string):Promise<{cases:RegressionCase[]}> {return this.#request('/regressions?'+new URLSearchParams({root}));}
+  rememberCorrection(id:string,correction:CorrectionInput):Promise<RegressionCase> {
+    if(correction.approved !== true)throw new Error('Explicit approval is required.');
+    return this.#request(`/builds/${this.#id(id)}/corrections`,'POST',correction);
+  }
+  retireCorrection(id:string,root:string,approval:{approved:true}):Promise<{retired:boolean}> {
+    if(approval.approved !== true)throw new Error('Explicit approval is required.');
+    return this.#request(`/regressions/${this.#id(id)}/retire`,'POST',{root,...approval});
+  }
   stop(id:string):Promise<BuildRecord> {return this.#request(`/builds/${this.#id(id)}/stop`,'POST',{});}
   recheck(id:string,approval:{approved:true;max_seconds?:number}):Promise<BuildRecord> {
     if(approval.approved !== true)throw new Error('Explicit approval is required.');
     return this.#request(`/builds/${this.#id(id)}/recheck`,'POST',approval);
   }
 }
+
+export interface OfferExpectation {budget:number|null;currency:string|null;deadline:string|null;deliverables:string[];needs_review:boolean}
+export interface CorrectionInput {body:string;expected:OfferExpectation;reason:string;synthetic:boolean;approved:true}
+export interface RegressionCase {id:string;root:string;body:string;expected:OfferExpectation;reason:string;synthetic:boolean}
+export interface CheckAudit {status:string;summary:string;faults_caught:number;faults_total:number;controls_accepted:number;controls_total:number;tests:{name:string;passed:boolean}[];limitations?:string}

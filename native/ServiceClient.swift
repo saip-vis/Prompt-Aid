@@ -102,7 +102,7 @@ struct ServiceClient {
             let error = (try? JSONSerialization.jsonObject(with: data)) as? [String:Any]
             throw ServiceError.message(error?["error"] as? String ?? "Local service request failed.")
         }
-        guard data.count <= 256_000 else { throw ServiceError.message("Local response exceeded its size limit.") }
+        guard data.count <= 1_000_000 else { throw ServiceError.message("Local response exceeded its size limit.") }
         return try JSONDecoder().decode(T.self, from: data)
     }
 }

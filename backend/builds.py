@@ -48,6 +48,8 @@ class BuildStore:
             for row in rows:
                 payload=json.loads(row['payload']);payload['message']='Service restarted; execution was interrupted. Review retained work before starting a new build.'
                 db.execute('UPDATE builds SET state=?,updated_at=?,payload=? WHERE id=?',('needs_input',now(),json.dumps(payload),row['id']))
+        from backend.regression_memory import initialize
+        initialize(self)
     def close(self):
         if not self.owner.closed:self.owner.close()
     @contextmanager
@@ -145,6 +147,18 @@ class BuildController:
             self.store.update(id,'verified' if verified else 'needs_review',criteria=criteria,message='You confirmed the approved behavior. Review the diff before applying changes.' if verified else 'Review the remaining success criteria.')
             self.store.event(id,'user_verification',{'criterion':index,'evidence':note})
         return self.store.get(id)
+    def audit(self,id):
+        from backend.creator_checks import load
+        from backend.check_audit import audit
+        job=self.store.get(id)
+        if job['state'] in ACTIVE:raise ValueError('Wait for the run to finish before auditing its checks.')
+        rules=[c.get('rule') for c in job['spec']['checks'] if c['kind']=='creator_offer']
+        if not rules:return audit({'cases':[]},[])
+        pack,_=load(self.store.directory/id,job['payload'].get('verification_pack',{}))
+        report=audit(pack,rules)
+        report['pack_sha256']=job['payload']['verification_pack']['sha256']
+        self.store.update(id,check_audit=report)
+        return report
     def config(self):
         return {'roots':sorted(self.store.workspace.roots),'worker_available':bool(self.codex),'worker':'Codex CLI','max_turns':5,'isolated_worktree':True}
     def start(self,spec):
@@ -266,7 +280,7 @@ class BuildController:
         return [self.codex,'--no-daemon','-a','never',*self._profile(worktree,source,tmp,checks),'-c','default_permissions="promptaid"','exec','--ignore-user-config','--ephemeral','-C',str(worktree),'--json','--color','never','--output-schema',str(schema),'-o',str(report),'-']
     def _sandbox_command(self,argv,worktree,source,tmp,read_paths=()):
         return [self.codex,'sandbox','-P','promptaid',*self._profile(worktree,source,tmp,[{'kind':'command','argv':argv}],read_paths),'-C',str(worktree),'--',*argv]
-    def _process(self,id,command,cwd,input,stop,deadline,json_events=False):
+    def _process(self,id,command,cwd,input,stop,deadline,json_events=False,output_limit=32000):
         env={k:v for k,v in os.environ.items() if k in {'PATH','HOME','USER','LOGNAME','SHELL','LANG','LC_ALL','CODEX_HOME','SSL_CERT_FILE','SSL_CERT_DIR'}}
         env.update(TMPDIR=str(cwd.parent/'tmp'),PYTHONDONTWRITEBYTECODE='1')
         if sys.platform=='darwin':
@@ -298,8 +312,8 @@ class BuildController:
                     if not block:break
                     total+=len(block)
                     if total>2_000_000:kill();raise ValueError('Worker output exceeded the bounded event limit.')
-                    if len(output)<32000:output.extend(block[:32000-len(output)])
-                    else:truncated=True
+                    remaining=max(0,output_limit-len(output))
+                    output.extend(block[:remaining]);truncated=truncated or len(block)>remaining
                     if json_events:
                         pending.extend(block)
                         while b'\n' in pending:
@@ -330,6 +344,16 @@ class BuildController:
         elif kind in ('error','turn.failed'):self.store.event(id,kind,{'message':str(event.get('message',event.get('error','Worker failed.')))[:2000]})
     def _checks(self,id,spec,worktree,tmp,stop,deadline):
         results=[];artifact_cache={}
+        if any(c['kind']=='creator_offer' for c in spec['checks']):
+            from backend.creator_checks import load
+            from backend.check_audit import audit
+            try:
+                pack,_=load(worktree.parent,self.store.get(id)['payload'].get('verification_pack',{}))
+                report=audit(pack,[c.get('rule') for c in spec['checks'] if c['kind']=='creator_offer'])
+                report['pack_sha256']=self.store.get(id)['payload']['verification_pack']['sha256']
+            except (OSError,ValueError) as exc:
+                report={'status':'unavailable','summary':str(exc),'faults_caught':0,'faults_total':0,'controls_accepted':0,'controls_total':0,'tests':[]}
+            self.store.update(id,check_audit=report)
         for check in spec['checks']:
             if stop.is_set():raise InterruptedError('Stopped.')
             started=time.monotonic()
@@ -366,7 +390,7 @@ class BuildController:
         if not path.is_file():return {'passed':False,'status':'failed','reason':'Extractor is missing.','details':'Restore the approved extractor path.','cases':[]}
         if check['path'] not in cache:
             argv=[str(Path(sys.executable).resolve()),'-I','-B',str(path),str(inputs)]
-            try:code,text=self._process(id,self._sandbox_command(argv,worktree,Path(spec['root']),tmp,[inputs]),worktree,'',stop,min(deadline,time.monotonic()+check.get('timeout_seconds',30)))
+            try:code,text=self._process(id,self._sandbox_command(argv,worktree,Path(spec['root']),tmp,[inputs]),worktree,'',stop,min(deadline,time.monotonic()+check.get('timeout_seconds',30)),output_limit=128000)
             except InterruptedError:
                 if stop.is_set() or time.monotonic()>deadline:raise
                 code,text=124,'Extractor timed out.'
@@ -385,7 +409,7 @@ class BuildController:
         cases=validate(pack,output,check['rule']);passed=all(case['passed'] for case in cases)
         failed=[c for c in cases if not c['passed']]
         details=json.dumps({'rule':check['rule'],'passed':sum(c['passed'] for c in cases),'total':len(cases),'failures':failed[:4]},ensure_ascii=False)
-        return {'passed':passed,'status':'passed' if passed else 'failed','reason':'Protected synthetic source-backed examples.','details':details[:3000],'cases':cases,'pack_sha256':self.store.get(id)['payload']['verification_pack']['sha256']}
+        return {'passed':passed,'status':'passed' if passed else 'failed','reason':'Protected source-backed examples; may include user-approved project corrections.','details':details[:3000],'cases':cases,'pack_sha256':self.store.get(id)['payload']['verification_pack']['sha256']}
     def _link_criteria(self,id,spec,checks,stamp):
         criteria=self.store.get(id)['payload'].get('criteria',[])
         for index,criterion in enumerate(criteria):
@@ -407,7 +431,8 @@ class BuildController:
             self.store.update(id,worktree=str(worktree),base_commit=git(worktree,'rev-parse','HEAD').stdout.strip())
             if answer is None and any(c['kind']=='creator_offer' for c in spec['checks']):
                 from backend.creator_checks import freeze
-                self.store.update(id,verification_pack=freeze(directory))
+                from backend.regression_memory import list_cases
+                self.store.update(id,verification_pack=freeze(directory,list_cases(self.store,spec['root'])))
             self.store.update(id,'preflight',message='Checking runtimes before starting the coding worker.')
             if not self._preflight(id,spec,worktree,tmp,stop,deadline):return
             schema=directory/'report-schema.json';schema.write_text(json.dumps(REPORT_SCHEMA))
