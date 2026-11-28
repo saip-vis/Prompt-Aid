@@ -33,7 +33,8 @@ struct BuildSpecification: Codable {
     let root: String; let goal: String; let constraints: [String]; let checks: [CompletionCheck]
     let maxTurns: Int; let maxSeconds: Int; let approved: Bool
     var acceptanceCriteria: [String]? = nil
-    enum CodingKeys: String, CodingKey { case root,goal,constraints,checks,approved; case maxTurns = "max_turns", maxSeconds = "max_seconds", acceptanceCriteria = "acceptance_criteria" }
+    var chatContext: String? = nil
+    enum CodingKeys: String, CodingKey { case root,goal,constraints,checks,approved; case maxTurns = "max_turns", maxSeconds = "max_seconds", acceptanceCriteria = "acceptance_criteria", chatContext = "chat_context" }
 }
 struct CheckOutcome: Decodable { let label: String; let passed: Bool; let details: String; var status: String?; var reason: String?
     var cases: [SourceCaseEvidence]?
@@ -139,3 +140,7 @@ struct RegressionExpectation: Decodable {
 }
 struct RegressionCase: Decodable,Identifiable { let id: String;let body: String;let reason: String;let expected: RegressionExpectation }
 struct RegressionList: Decodable { let cases: [RegressionCase] }
+
+struct ChatContextImport: Decodable {
+    let title: String;let context: String;let partial: Bool;let warnings: [String];let root: String
+}

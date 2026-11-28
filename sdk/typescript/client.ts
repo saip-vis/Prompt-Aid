@@ -3,7 +3,7 @@ export type CommandCheck = {kind:'command'; label:string; argv:string[]; timeout
 export type FileCheck = {kind:'file_exists'|'file_contains'; label:string; path:string; text?:string; criterion_indices?:number[]};
 export type CreatorCheck = {kind:'creator_offer';label:string;path:string;rule:'budget'|'currency'|'deadline'|'source_evidence';argv?:[];criterion_indices:number[]};
 export type CompletionCheck = CommandCheck|FileCheck|CreatorCheck;
-export interface BuildSpecification {root:string;goal:string;constraints?:string[];acceptance_criteria?:string[];checks:CompletionCheck[];max_turns?:number;max_seconds?:number;approved:true}
+export interface BuildSpecification {root:string;goal:string;constraints?:string[];acceptance_criteria?:string[];checks:CompletionCheck[];max_turns?:number;max_seconds?:number;approved:true;chat_context?:string}
 export interface CaseEvidence {case_id:string;passed:boolean;reason:string;expected:unknown;actual:unknown;source?:string}
 export interface CheckEvidence {label:string;passed:boolean;status?:string;details:string;cases?:CaseEvidence[]}
 export interface BuildRecord {id:string;root:string;state:string;spec:BuildSpecification;outcome?:{code:string;title:string;summary:string};payload:{turn:number;message:string;worktree:string|null;checks:CheckEvidence[];criteria?:{text:string;status:string;evidence:string;automated_status?:string}[]}}
@@ -53,6 +53,9 @@ export class PromptAidClient {
   comparison(id:string,baselineID?:string):Promise<Comparison> {
     return this.#request(`/builds/${this.#id(id)}/comparison${baselineID ? '?baseline_id='+this.#id(baselineID) : ''}`);
   }
+  importChat(root:string,reference:string,options:{referenceOnly?:boolean}={}):Promise<ChatContextImport> {
+    return this.#request('/chats/import','POST',{root,reference,reference_only:options.referenceOnly === true});
+  }
   auditChecks(id:string):Promise<CheckAudit> {return this.#request(`/builds/${this.#id(id)}/audit`,'POST',{});}
   corrections(root:string):Promise<{cases:RegressionCase[]}> {return this.#request('/regressions?'+new URLSearchParams({root}));}
   rememberCorrection(id:string,correction:CorrectionInput):Promise<RegressionCase> {
@@ -74,3 +77,5 @@ export interface OfferExpectation {budget:number|null;currency:string|null;deadl
 export interface CorrectionInput {body:string;expected:OfferExpectation;reason:string;synthetic:boolean;approved:true}
 export interface RegressionCase {id:string;root:string;body:string;expected:OfferExpectation;reason:string;synthetic:boolean}
 export interface CheckAudit {status:string;summary:string;faults_caught:number;faults_total:number;controls_accepted:number;controls_total:number;tests:{name:string;passed:boolean}[];limitations?:string}
+
+export interface ChatContextImport {thread_id:string;root:string;source_root:string|null;title:string;context:string;partial:boolean;reference_only:boolean;imported_at:string;warnings:string[]}

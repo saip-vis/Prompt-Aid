@@ -3,6 +3,7 @@ import SwiftUI
 
 @MainActor final class BuildSession: ObservableObject {
     @Published var roots: [String] = []; @Published var root = ""
+    @Published var referenceOnlyChat = false; @Published var chatReference = ""; @Published var chatContext = ""; @Published var chatNotice = ""; @Published var importingChat = false
     @Published var goal = ""; @Published var constraints = ""
     @Published var successCriteria = ""; @Published var showCriteria = false
     @Published var verificationNotes: [Int:String] = [:]; @Published var projectMemory = ""
@@ -22,7 +23,7 @@ import SwiftUI
     private var suggestionRequest = UUID()
     var active: Bool { guard let job else { return false }; return ["queued","preparing","preflight","working","checking","correcting","stopping"].contains(job.state) }
     var hasChecks: Bool { useSuggestedChecks ? suggestions.contains { selectedChecks.contains($0.id) } : (checkKind == "command" ? !command.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty : !filePath.isEmpty && (checkKind != "file_contains" || !requiredText.isEmpty)) }
-    var canStart: Bool { approved && !busy && job == nil && !loadingChecks && projectReady && hasChecks && workerAvailable && !root.isEmpty && !goal.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+    var canStart: Bool { approved && chatContext.unicodeScalars.count <= 12000 && !busy && !importingChat && job == nil && !loadingChecks && projectReady && hasChecks && workerAvailable && !root.isEmpty && !goal.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
     func connect() async {
         do {
             client = try ServiceClient.configured()
@@ -37,12 +38,13 @@ import SwiftUI
     }
     func changeProject(_ value: String) {
         if value == demo?.spec?.root { loadDemo();return }
-        root = value; approved = false; useSuggestedChecks = true
+        clearChat();root = value; approved = false; useSuggestedChecks = true
         Task { await findChecks() }
     }
     func loadDemo() {
         guard !active,!busy,let spec = demo?.spec else { return }
         rememberCurrentRun()
+        clearChat()
         poll?.cancel();job = nil;events = [];diff = "";comparison = nil;verificationNotes = [:]
         root = spec.root;goal = spec.goal;constraints = spec.constraints.joined(separator:"\n")
         successCriteria = (spec.acceptanceCriteria ?? []).joined(separator:"\n");showCriteria = true
@@ -57,6 +59,24 @@ import SwiftUI
         useSuggestedChecks = true;approved = false;advanced = false
         status = "Update the goal and choose checks for a new build."
         Task { await findChecks() }
+    }
+    func clearChat() { referenceOnlyChat = false;chatReference = "";chatContext = "";chatNotice = "";approved = false }
+    func importChat() {
+        guard let client,!importingChat,job == nil else { return }
+        let project = root;let reference = chatReference;let referenceOnly = referenceOnlyChat
+        importingChat = true;approved = false
+        Task { @MainActor in
+            defer { importingChat = false }
+            do {
+                let result: ChatContextImport = try await client.request("/chats/import",method:"POST",body:["root":project,"reference":reference,"reference_only":referenceOnly])
+                guard root == project,chatReference == reference,referenceOnlyChat == referenceOnly,job == nil else { return }
+                chatContext = result.context
+                chatNotice = "Imported “"+result.title+"”. "+result.warnings.joined(separator:" ")
+            } catch {
+                guard root == project,chatReference == reference,referenceOnlyChat == referenceOnly,job == nil else { return }
+                chatNotice = error.localizedDescription
+            }
+        }
     }
     func findChecks() async {
         guard let client,!root.isEmpty else { return }
@@ -96,7 +116,7 @@ import SwiftUI
                     let argv = checkKind == "command" ? try commandArguments(command) : []
                     checks = [CompletionCheck(kind:checkKind,label:checkKind == "command" ? "Custom check" : "Required file",argv:argv,path:checkKind == "command" ? nil : filePath,text:checkKind == "file_contains" ? requiredText : nil)]
                 }
-                let spec = BuildSpecification(root:root,goal:goal,constraints:constraints.split(separator:"\n").map(String.init),checks:checks,maxTurns:maxTurns,maxSeconds:minutes*60,approved:true,acceptanceCriteria:successCriteria.split(separator:"\n").map(String.init))
+                let spec = BuildSpecification(root:root,goal:goal,constraints:constraints.split(separator:"\n").map(String.init),checks:checks,maxTurns:maxTurns,maxSeconds:minutes*60,approved:true,acceptanceCriteria:successCriteria.split(separator:"\n").map(String.init),chatContext:chatContext.isEmpty ? nil : chatContext)
                 let object = try JSONSerialization.jsonObject(with:JSONEncoder().encode(spec)) as! [String:Any]
                 let created: BuildRecord = try await client.request("/builds",method:"POST",body:object)
                 select(created); approved = false
@@ -111,6 +131,7 @@ import SwiftUI
         showCriteria = !successCriteria.isEmpty
         if let check = record.spec.checks.first { checkKind = check.kind;command = displayCommand(check.argv);filePath = check.path ?? "";requiredText = check.text ?? "" }
         useSuggestedChecks = false
+        chatContext = record.spec.chatContext ?? "";chatReference = "";chatNotice = ""
         job = record;events = [];diff = "";status = record.payload.message
         poll = Task { @MainActor in
             while !Task.isCancelled {
@@ -213,6 +234,9 @@ import SwiftUI
 
             }
         }.padding(20).frame(minWidth:800,minHeight:650).task { await session.connect() }
+        .onChange(of:session.chatReference) { _ in session.approved = false }
+        .onChange(of:session.referenceOnlyChat) { _ in session.approved = false }
+        .onChange(of:session.chatContext) { _ in session.approved = false }
         .onChange(of:session.goal) { _ in session.approved = false }
         .onChange(of:session.constraints) { _ in session.approved = false }
         .onChange(of:session.successCriteria) { _ in session.approved = false }
@@ -233,6 +257,7 @@ VStack(alignment:.leading,spacing:10) {
                     VStack(alignment:.leading,spacing:12) {
                         projectSection
                         goalSection
+                        ChatContextSection(session:session)
                         checksSection
                         advancedSection
                     }.padding(8)

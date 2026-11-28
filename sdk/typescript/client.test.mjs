@@ -37,3 +37,12 @@ test('correction APIs preserve explicit approval and project scope',async()=>{
   assert.equal(JSON.parse(requests[2][1].body).root,'/project with spaces');
   assert.equal(requests[3][0].pathname,'/builds/job-1/audit');
 });
+
+test('chat import is read only by default and requires explicit cross-project selection',async()=>{
+  const requests=[];const client=new PromptAidClient('http://127.0.0.1:4318',token,{fetch:async(url,options)=>{requests.push([url,options]);return Response.json({context:'Reviewed text'});}});
+  await client.importChat('/project','codex://threads/chat-id');
+  await client.importChat('/project','chat-id',{referenceOnly:true});
+  assert.equal(requests[0][0].pathname,'/chats/import');
+  assert.equal(JSON.parse(requests[0][1].body).reference_only,false);
+  assert.equal(JSON.parse(requests[1][1].body).reference_only,true);
+});
