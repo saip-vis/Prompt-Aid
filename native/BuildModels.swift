@@ -61,7 +61,36 @@ struct BuildPayload: Decodable {
     var preflight: [RuntimeEvidence]?; var criteria: [CriterionEvidence]?; var workerSummary: String?; var checkStamp: String?
     enum CodingKeys: String,CodingKey { case turn,message,worktree,checks,preflight,criteria;case workerSummary = "worker_summary", checkStamp = "check_stamp" }
 }
-struct BuildRecord: Decodable, Identifiable { let id: String; let state: String; let spec: BuildSpecification; let payload: BuildPayload; var outcome: BuildOutcome? }
+struct BuildRecord: Decodable, Identifiable {
+    let id: String; let state: String; let spec: BuildSpecification; let payload: BuildPayload; var outcome: BuildOutcome?;var createdAt: String?
+    enum CodingKeys: String,CodingKey { case id,state,spec,payload,outcome;case createdAt = "created_at" }
+    var resultsTitle: String {
+        if state == "failed" { return "This run needs attention" }
+        switch outcome?.code {
+        case "verified": return "Review complete"
+        case "blocked_setup": return "Checks couldn’t run"
+        case "stopped": return "Run stopped"
+        case "working": return "Working on your change"
+        default: return !payload.checks.isEmpty && payload.checks.allSatisfy(\.passed) ? "Ready for your review" : "This run needs attention"
+        }
+    }
+    var resultsMessage: String {
+        if state == "verified",outcome?.code != "verified" { return "Files changed after review. Run the checks again before confirming them." }
+        if outcome?.code == "verified" { return "Checks passed and you confirmed the requested behavior. Changes are ready to inspect." }
+        if outcome?.code == "blocked_setup" { return "Your work is saved. Fix the setup, then run the checks again." }
+        if outcome?.code == "stopped" { return "The run was stopped. Any completed changes are still saved." }
+        if outcome?.code == "working" { return payload.message }
+        if state == "failed" { return "The run couldn’t finish. Your saved work and details are available below." }
+        return !payload.checks.isEmpty && payload.checks.allSatisfy(\.passed) ? "The checks passed. Confirm the requested behavior below." : "Some checks need attention. Review the results below."
+    }
+    var historyLabel: String {
+        let parser = ISO8601DateFormatter();parser.formatOptions = [.withInternetDateTime,.withFractionalSeconds]
+        let date = createdAt.flatMap { parser.date(from:$0) }
+        let time = date?.formatted(date:.abbreviated,time:.shortened) ?? String(id.prefix(6))
+        let status = state == "failed" ? "Couldn’t finish" : outcome?.title ?? state.replacingOccurrences(of:"_",with:" ")
+        return time+" · "+status
+    }
+}
 struct BuildList: Decodable { let builds: [BuildRecord] }
 struct BuildEvent: Decodable, Identifiable {
     let seq: Int; let kind: String; let payload: EventPayload

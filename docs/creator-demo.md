@@ -56,7 +56,16 @@ explicit Run/Cancel/Stop behavior remain unchanged.
 
 ## Compare and replay
 
-Open the completed run, then **Compare & replay recorded evidence**:
+Choose the completed run from **Past runs** at the top of the Results panel.
+**Before & after** is visible directly; choose **Before** or **After** to switch
+between saved outputs. Use **Check** and **Example** to inspect a particular result.
+An example that changed from failing to passing is selected automatically.
+
+The outcome summary and **Your review** stay separate: passing checks still does
+not confirm the requested behavior. Review fields open one item at a time.
+
+**Technical details → Comparison, usage & saved attempts** keeps the full replay,
+reported tokens, phase timings and advanced cross-run comparison available:
 
 - Starting-code and latest snapshots show checks and source assertions passed.
   Twelve messages each receive four rule verdicts, so there are 48 assertions.
@@ -80,9 +89,9 @@ needed for that claim.
 
 - **0:00–0:15:** Explain the problem: extracted deal terms need source evidence.
 - **0:15–0:35:** Show the approved goal, criteria and protected checks.
-- **0:35–1:05:** Use the recorded baseline; expand `missing-budget` to show an
+- **0:35–1:05:** Choose **Before**, then the **Missing Budget** example to show an
   invented amount against an expected unknown value. Label this as recorded.
-- **1:05–1:35:** Advance replay to the real worker result and inspect the same
+- **1:05–1:35:** Choose **After** to view the real worker result and inspect the same
   assertion and actual output. Discuss any failures honestly.
 - **1:35–2:00:** Show remaining human-review items and one measured result.
   Explain that the coding model implements changes while your controller owns

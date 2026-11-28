@@ -33,4 +33,10 @@ struct RecordedAttempt: Decodable {
     let checksPassed: Int;let checksTotal: Int;let casesPassed: Int;let casesTotal: Int;let checks: [CheckOutcome];let output: String?
     enum CodingKeys: String,CodingKey { case label,kind,turn,usage,checks,output;case elapsedMS = "elapsed_ms", workerMS = "worker_ms", checksPassed = "checks_passed", checksTotal = "checks_total", casesPassed = "cases_passed", casesTotal = "cases_total" }
 }
-struct BuildComparison: Decodable { let mode: String;let comparable: Bool;let notes: [String];let baseline: RecordedAttempt?;let result: RecordedAttempt?;let replay: [RecordedAttempt] }
+struct BuildComparison: Decodable {
+    let mode: String;let comparable: Bool;let notes: [String];let baseline: RecordedAttempt?;let result: RecordedAttempt?;let replay: [RecordedAttempt]
+    func changedExample(checkLabel: String) -> String? {
+        guard let before = baseline?.checks.first(where:{ $0.label == checkLabel }),let after = result?.checks.first(where:{ $0.label == checkLabel }) else { return nil }
+        return before.cases?.first { item in !item.passed && after.cases?.contains(where:{ $0.caseID == item.caseID && $0.passed }) == true }?.caseID
+    }
+}

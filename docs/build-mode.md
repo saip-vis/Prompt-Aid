@@ -206,3 +206,20 @@ seconds: 49 passed, one opt-in model test skipped. No coding/model call was made
 the result correctly stayed **Needs review** pending clipboard interaction checks.
 Direct tool paths avoid repeated xcrun shim attempts to write a shared temp cache;
 they do not broaden temporary-directory permissions.
+
+## Results panel
+
+The native Results panel presents one outcome summary, a visible Before/After
+comparison when recorded snapshots exist, and a separate human review checklist.
+Past runs are dated to distinguish repeated goals. Source examples show expected
+and actual values; viewing or switching them never starts a worker.
+
+**Technical details** retains the worktree path, environment diagnostics, full
+check results, logs, code diff, AI report, usage metrics, advanced comparisons
+and saved intermediate attempts. **Run checks again** remains an explicit action;
+**Confirm this item** still requires an observation and the existing freshness
+checks. No verification state or approval rule is changed by the presentation.
+
+Design review followed Unslop by [Damir Sokolovsky (@heydamir)](https://heydamir.design/unslop),
+CC BY 4.0: native neutral surfaces, clearer grouping and copy, with meaningful
+Before/After results carrying the visual emphasis.
