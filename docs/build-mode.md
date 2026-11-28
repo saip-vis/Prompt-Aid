@@ -223,3 +223,56 @@ checks. No verification state or approval rule is changed by the presentation.
 Design review followed Unslop by [Damir Sokolovsky (@heydamir)](https://heydamir.design/unslop),
 CC BY 4.0: native neutral surfaces, clearer grouping and copy, with meaningful
 Before/After results carrying the visual emphasis.
+
+## Check strength and project corrections
+
+For protected creator-offer checks, **Results → Make your checks better** has two
+small tools. Generic command/file checks keep their existing behavior.
+
+**Check strength** feeds the validator a source-backed valid control and ten known
+bad outputs (with all four rules selected): altered or invented budgets,
+currencies and deadlines, missing evidence, an invented deliverable, a changed
+review flag, and a wrong message ID. The control must pass and the bad outputs
+must fail. Only selected rules are audited. New runs/rechecks record this audit;
+**Test these checks** can audit an older frozen pack without running a model or
+changing its recorded extractor results. A successful audit is finite evidence
+about the validator, not a confidence score, an extractor test result, or a claim
+that arbitrary test suites/UI behavior are covered. It does not replace manual
+review or automatically verify a goal.
+
+**Remember a correction…** asks for the complete source message, the expected
+budget/currency/deadline/deliverables/review flag, and why it matters. Blank scalar
+fields mean unknown. Facts must be present literally in the source, dates must
+be valid ISO dates, and amounts must be finite. The user must approve the label;
+editing any field clears approval. This records a user expectation, not an
+independently established truth or model-weight update.
+
+Cases persist in the private `builds.sqlite3`, keyed by the allowlisted canonical
+project root. Up to four active cases per project, 1,500 source characters each,
+keep the packs, extractor output, and recorded history bounded. Identical labels
+are idempotent; conflicting expectations for the same source are rejected.
+**Retire correction…** asks for confirmation and removes it from future packs.
+It preserves the stored record and all historical snapshots.
+
+Only **new runs using creator-offer checks** copy active cases into their protected
+frozen pack. Duplicate bundled examples are not counted twice. Hashes cover the
+exact combined source and expectations; coding workers cannot modify that pack.
+Recheck, replay, and retiring/saving corrections never change an old pack.
+Sources/expected results may reach the coding worker as bounded failure evidence;
+the save form explains this before approval. Cases stay local until used that
+way, and can contain real user data, so the UI does not label all packs fictional.
+Models remain optional for Review; neither auditing nor saving a correction calls
+an LLM. Run/Cancel/Stop, source freshness and per-project access remain unchanged.
+
+Authenticated local API additions:
+
+- `POST /builds/{id}/audit`: audit that run's frozen offer pack; no AI call.
+- `GET /regressions?root=...`: active cases for exactly one allowed project.
+- `POST /builds/{id}/corrections`: `{body, expected: {budget, currency, deadline,
+  deliverables, needs_review}, reason, synthetic, approved: true}`. Root comes
+  from the saved run, never from a model-supplied destination.
+- `POST /regressions/{case_id}/retire`: `{root, approved: true}`.
+
+Native/TypeScript clients bound JSON responses to 1 MB to accommodate saved case
+snapshots. This is an input-size bound, not unlimited history: six attempt
+snapshots, four extra cases, and existing output/event caps still apply.

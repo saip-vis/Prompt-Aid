@@ -26,7 +26,7 @@ def compare(job,baseline_job=None):
     else:
         baseline=next((a for a in attempts if a['kind']=='baseline'),None);mode='within_run';same=baseline is not None
         notes.append('Starting code versus recorded worktree results on the same frozen examples. This does not compare Prompt Aid against an unaided LLM.')
-    notes.append('Synthetic fixture results describe these cases only. Replay shows saved evidence and does not run a model. Token counts are not a dollar-cost estimate.')
+    notes.append('Frozen example results describe these cases only; saved project corrections may contain user-provided data. Replay shows saved evidence and does not run a model. Token counts are not a dollar-cost estimate.')
     if result['kind']=='baseline' and job['payload'].get('turn',0)>0:notes.append('No worker-result snapshot was saved. This view shows starting-code evidence only, not completed worker verification.')
     if job['payload'].get('attempts_truncated'):notes.append('Older intermediate snapshots were omitted to keep this history bounded.')
     return {'mode':mode,'comparable':bool(same),'notes':notes,'baseline':summary(baseline) if baseline else None,'result':summary(result),

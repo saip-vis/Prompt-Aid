@@ -12,7 +12,7 @@ struct CompletionCheck: Codable {
 struct SuggestedCheck: Decodable, Identifiable {
     let id: String; let title: String; let description: String; let evidence: String; let check: CompletionCheck
     var checkExplanation: String {
-        if check.kind == "creator_offer" { return "Runs \(check.path ?? "extractor") against frozen synthetic inputs; validates \(check.rule ?? "output")" }
+        if check.kind == "creator_offer" { return "Runs \(check.path ?? "extractor") against frozen offer inputs; validates \(check.rule ?? "output")" }
         return displayCommand(check.argv)
     }
 }
@@ -58,8 +58,9 @@ struct EnvironmentMemory: Decodable { let updatedAt: String; let results: Result
 }
 struct BuildPayload: Decodable {
     let turn: Int; let message: String; let worktree: String?; let checks: [CheckOutcome]
+    var checkAudit: CheckStrengthAudit?; var verificationPack: VerificationPack?
     var preflight: [RuntimeEvidence]?; var criteria: [CriterionEvidence]?; var workerSummary: String?; var checkStamp: String?
-    enum CodingKeys: String,CodingKey { case turn,message,worktree,checks,preflight,criteria;case workerSummary = "worker_summary", checkStamp = "check_stamp" }
+    enum CodingKeys: String,CodingKey { case turn,message,worktree,checks,preflight,criteria;case checkAudit = "check_audit", verificationPack = "verification_pack";case workerSummary = "worker_summary", checkStamp = "check_stamp" }
 }
 struct BuildRecord: Decodable, Identifiable {
     let id: String; let state: String; let spec: BuildSpecification; let payload: BuildPayload; var outcome: BuildOutcome?;var createdAt: String?
@@ -118,3 +119,23 @@ func commandArguments(_ command: String) throws -> [String] {
     return result
 }
 
+
+struct CheckStrengthAudit: Decodable {
+    let status: String;let summary: String;let faultsCaught: Int;let faultsTotal: Int;let controlsAccepted: Int;let controlsTotal: Int;let tests: [AuditExample];var limitations: String?
+    struct AuditExample: Decodable { let name: String;let passed: Bool }
+    enum CodingKeys: String,CodingKey { case status,summary,tests,limitations;case faultsCaught = "faults_caught", faultsTotal = "faults_total", controlsAccepted = "controls_accepted", controlsTotal = "controls_total" }
+}
+struct VerificationPack: Decodable {
+    let synthetic: Bool;let caseCount: Int;var memoryIDs: [String]?
+    enum CodingKeys: String,CodingKey { case synthetic;case caseCount = "case_count", memoryIDs = "memory_ids" }
+}
+struct RegressionExpectation: Decodable {
+    let budget: Double?;let currency: String?;let deadline: String?;let deliverables: [String];let needsReview: Bool
+    enum CodingKeys: String,CodingKey { case budget,currency,deadline,deliverables;case needsReview = "needs_review" }
+    var summary: String {
+        let amount = budget.map { String(format:"%g",$0) } ?? "Unknown budget"
+        return amount+" · "+(currency ?? "Unknown currency")+" · "+(deadline ?? "Unknown deadline")
+    }
+}
+struct RegressionCase: Decodable,Identifiable { let id: String;let body: String;let reason: String;let expected: RegressionExpectation }
+struct RegressionList: Decodable { let cases: [RegressionCase] }

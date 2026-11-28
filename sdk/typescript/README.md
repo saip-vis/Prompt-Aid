@@ -22,3 +22,11 @@ browser-origin requests, so this is not a browser frontend SDK.
 
 Run `npm run test:sdk` to type-check the source and exercise transport/approval
 rules. Output and `.d.ts` declarations are generated under ignored `.build/typescript`.
+
+For protected offer checks, `auditChecks(run.id)` tests known wrong and valid
+outputs without a model call. `corrections(root)` lists project-scoped saved cases.
+`rememberCorrection(run.id, {..., approved: true})` stores a source message,
+expected offer, reason and fictional-data flag; `retireCorrection(id, root,
+{approved: true})` removes it from future packs. Saving never changes a past
+run's frozen examples. See [check strength and corrections](../../docs/build-mode.md#check-strength-and-project-corrections).
+Responses have a 1 MB bound; no token is sent outside the configured loopback host.

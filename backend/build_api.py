@@ -70,7 +70,37 @@ class ConfirmCriterion(Input):
         if self.approved is not True or not self.evidence.strip():raise ValueError('Confirm the behavior and describe what you checked.')
         return self
 
+class OfferExpectation(Input):
+    budget:float|None=Field(default=None,ge=0,allow_inf_nan=False)
+    currency:str|None=Field(default=None,pattern=r'^[A-Z]{3}$')
+    deadline:str|None=Field(default=None,pattern=r'^\d{4}-\d{2}-\d{2}$')
+    deliverables:list[Annotated[str,Field(min_length=1,max_length=100)]]=Field(max_length=6)
+    needs_review:bool
+class RememberCorrection(Input):
+    body:str=Field(min_length=1,max_length=1500)
+    expected:OfferExpectation
+    reason:str=Field(min_length=1,max_length=1000)
+    synthetic:bool=False
+    approved:bool
+class RetireCorrection(Input):
+    root:str=Field(min_length=1,max_length=4096)
+    approved:bool
+
 def register(app,controller):
+    @app.get('/regressions')
+    def regressions(root:str):
+        from backend.regression_memory import list_cases
+        return {'cases':list_cases(controller.store,root)}
+    @app.post('/regressions/{case_id}/retire')
+    def retire(case_id:str,body:RetireCorrection):
+        from backend.regression_memory import retire
+        return retire(controller.store,body.root,case_id,body.approved)
+    @app.post('/builds/{id}/corrections')
+    def correction(id:str,body:RememberCorrection):
+        from backend.regression_memory import save
+        return save(controller.store,id,**body.model_dump())
+    @app.post('/builds/{id}/audit')
+    def audit(id:str):return controller.audit(id)
     @app.get('/builds/config')
     def config():return controller.config()
     @app.get('/builds/demo')

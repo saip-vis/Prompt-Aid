@@ -47,9 +47,9 @@ def suggest_checks(root):
         if json.loads(read('.promptaid-demo.json') or '{}').get('demo')=='creator-inbox-v1':
             from backend.creator_checks import checks
             return {'suggestions':[{'id':'creator-'+check['rule'],'title':check['label'],
-                    'description':'Check the extractor against frozen fictional emails.',
+                    'description':'Check frozen offer examples and any approved project corrections.',
                     'evidence':'Protected creator-offers-v1 evaluation pack','check':check} for check in checks()],
-                    'notices':['Synthetic demo: starting code is deliberately flawed. Checks do not send messages.']}
+                    'notices':['Bundled demo inputs are fictional; starting code is deliberately flawed. Active project corrections are added only to new runs. Checks do not send messages.']}
     except (ValueError,AttributeError):pass
 
     def suggestion(id, title, description, evidence, argv):

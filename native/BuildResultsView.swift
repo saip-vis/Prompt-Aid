@@ -34,7 +34,12 @@ struct ResultCard: ViewModifier {
                     VStack(alignment:.leading,spacing:20) {
                         if let job = session.job {
                             ResultSummaryView(session:session,job:job)
-                            if !session.active { BuildComparisonView(session:session) }
+                            if !session.active {
+                                BuildComparisonView(session:session)
+                                if job.spec.checks.contains(where:{ $0.kind == "creator_offer" }) {
+                                    CheckLearningView(session:session,job:job).id(job.id)
+                                }
+                            }
                             if job.state == "needs_input",job.payload.turn < job.spec.maxTurns {
                                 VStack(alignment:.leading,spacing:8) {
                                     Text("A quick question").font(.headline)

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 
 PACK = Path(__file__).with_name('fixtures')/'creator-offers-v1.json'
@@ -36,16 +37,21 @@ def demo_root(roots):
     return None
 
 
-def freeze(directory):
+def freeze(directory,regressions=()):
     target=Path(directory)/'verification';target.mkdir(mode=0o700,exist_ok=True)
     data=PACK.read_bytes()
-    if len(data)>64000:raise ValueError('Verification pack is too large.')
     pack=json.loads(data)
+    added=[]
+    for case in regressions:
+        if any(c['body'].strip()==case['body'].strip() and c['expected']==case['expected'] for c in pack['cases']):continue
+        pack['cases'].append({k:case[k] for k in ('id','body','expected','synthetic')});added.append(case['id'])
+    data=json.dumps(pack,ensure_ascii=False).encode()
+    if len(data)>64000:raise ValueError('Verification pack is too large.')
     for name,content in [('pack.json',data),('inputs.json',json.dumps([{'id':c['id'],'body':c['body']} for c in pack['cases']]).encode())]:
         path=target/name
         fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o400)
         with os.fdopen(fd,'wb') as stream:stream.write(content)
-    return {'id':pack['id'],'sha256':hashlib.sha256(data).hexdigest(),'synthetic':True,'case_count':len(pack['cases'])}
+    return {'id':pack['id'],'sha256':hashlib.sha256(data).hexdigest(),'synthetic':all(c.get('synthetic',True) for c in pack['cases']),'case_count':len(pack['cases']),'memory_ids':added}
 
 
 def load(directory,metadata):
@@ -84,7 +90,10 @@ def validate(pack,output,rule):
                 if value is None:passed=passed and quote is None
                 else:
                     present=isinstance(quote,str) and bool(quote) and quote in body
-                    supported=(str(value).replace(',','') in quote.replace(',','')) if present else False
+                    supported=False
+                    if present:
+                        if field=='budget':supported=type(value) in (int,float) and any(float(m[0].replace(',',''))==value for m in re.finditer(r'\d+(?:,\d{3})*(?:\.\d+)?',quote))
+                        else:supported=str(value) in quote
                     passed=passed and present and supported
             quotes=evidence.get('deliverables')
             passed=passed and isinstance(quotes,list) and len(quotes)==len(expected['deliverables']) and all(isinstance(q,str) and q in body and d in q for d,q in zip(expected['deliverables'],quotes))

@@ -53,7 +53,7 @@ struct SourceCasesView: View {
                     }
                 }
                 if session.job?.spec.checks.contains(where:{ $0.kind == "creator_offer" }) == true {
-                    Text("Fictional sample data. These results cover the recorded examples, not every possible input.").font(.caption).foregroundStyle(.secondary)
+                    Text("Results cover this run’s frozen examples, including any saved project corrections. They do not cover every possible input.").font(.caption).foregroundStyle(.secondary)
                 }
             }.modifier(ResultCard())
             .onChange(of:session.job?.id) { _ in showBefore = false;selectedCheck = "";selectedExample = "" }
