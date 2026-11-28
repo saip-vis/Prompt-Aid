@@ -46,4 +46,13 @@ final class BuildModelsTests: XCTestCase {
         XCTAssertEqual(audit.status,"needs_attention");XCTAssertEqual(audit.controlsAccepted,0)
         XCTAssertFalse(audit.tests[0].passed)
     }
+
+    func testImportedContextIsOptionalAndEditableInSavedSpecification() throws {
+        let json = #"{"root":"/project","goal":"Improve search","constraints":[],"checks":[],"max_turns":1,"max_seconds":60,"approved":true,"chat_context":"User: preserve existing buttons"}"#
+        let spec = try JSONDecoder().decode(BuildSpecification.self,from:Data(json.utf8))
+        XCTAssertEqual(spec.chatContext,"User: preserve existing buttons")
+        let encoded = try JSONEncoder().encode(spec)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with:encoded) as? [String:Any])
+        XCTAssertEqual(object["chat_context"] as? String,spec.chatContext)
+    }
 }

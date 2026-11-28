@@ -30,3 +30,9 @@ expected offer, reason and fictional-data flag; `retireCorrection(id, root,
 {approved: true})` removes it from future packs. Saving never changes a past
 run's frozen examples. See [check strength and corrections](../../docs/build-mode.md#check-strength-and-project-corrections).
 Responses have a 1 MB bound; no token is sent outside the configured loopback host.
+
+`importChat(root, reference)` reads a bounded saved Codex chat excerpt without
+starting a model or sending to the original chat. Cross-project import defaults
+off; use `{referenceOnly: true}` only after an explicit user choice. Show and
+allow edits to the returned text before passing it as `chat_context` in an
+approved build specification. See [chat import scope](../../docs/build-mode.md#import-context-from-a-codex-chat).

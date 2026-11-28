@@ -276,3 +276,50 @@ Authenticated local API additions:
 Native/TypeScript clients bound JSON responses to 1 MB to accommodate saved case
 snapshots. This is an input-size bound, not unlimited history: six attempt
 snapshots, four extra cases, and existing output/event caps still apply.
+
+## Import context from a Codex chat
+
+Open **Use a Codex chat (optional)** in the build form. Paste a local chat UUID
+or a `codex://threads/<UUID>` link and choose **Import chat context**. The app
+shows an editable excerpt and warnings before anything is sent to the coding
+worker. You can remove it, edit it, or paste relevant context manually. Editing
+context clears build approval; importing does not start a build or an AI turn.
+The reviewed excerpt is frozen in the saved build specification and reused for
+its correction turns. Current goals/constraints take priority, and file claims
+must be checked against the current worktree.
+
+The bridge uses the installed Codex CLI's app-server protocol: `initialize`,
+`thread/read`, `thread/items/list`, with `thread/turns/list` as an older-version
+fallback. It never calls resume, turn/start, tools, or message-sending methods.
+A dedicated stdio process is closed after import; no socket is exposed. Incoming
+server action requests are rejected. No raw Codex database or credentials are
+scraped. Chat URLs are parsed locally, never fetched; arbitrary website URLs,
+cloud task IDs, and inaccessible chats fail with a manual-paste fallback.
+
+By default, the chat's canonical working directory must equal the selected,
+allowlisted project. A different project's chat is rejected before loading its
+messages. **Use as reference from another project** explicitly permits text-only
+reference import: the selected build project and its file/index boundaries stay
+unchanged. No files from the source project are opened or indexed. Treat that
+text as historical reference, not authority to work outside the approved goal.
+
+Imports contain saved user/assistant text only. Reasoning, commands/tool output,
+images, attachments and unsaved/live updates are excluded. A maximum of four
+50-item pages, 3,000 characters per message, 12,000 total context characters,
+4 MB protocol output, and a 15-second process deadline keep imports bounded.
+Truncation/older-history omissions are disclosed. Empty/unavailable history does
+not silently become a complete history summary. Chats available only on another
+host or with an unsupported Codex version require manual pasting.
+
+`POST /chats/import` accepts `{root, reference, reference_only: false}` behind the
+existing loopback bearer authentication and Origin rejection. Its response
+contains title, thread ID, source/target roots, editable context, snapshot time,
+partial-history flag and warnings. `POST /builds` accepts optional `chat_context`
+(up to 12,000 characters). Clients must show the text and obtain normal build
+approval before sending it to the coding worker. `PromptAidClient.importChat`
+provides the typed equivalent; cross-project reference import defaults off.
+
+This version imports context into Prompt Aid's supervised isolated build. It
+does not continue the original Codex conversation or post messages to it.
+
+Protocol reference: [Codex app-server history methods](https://learn.chatgpt.com/docs/app-server).

@@ -136,3 +136,7 @@ and the [typed TypeScript API client](sdk/typescript/README.md).
 Protected offer checks also have a deterministic **check-strength audit** and
 explicitly approved **project correction memory**. New runs freeze active saved
 cases; old runs remain unchanged. See [scope and controls](docs/build-mode.md#check-strength-and-project-corrections).
+
+Build mode can also import an editable, bounded **Codex chat context** snapshot
+from a chat link or UUID. Imports are read-only; users review the excerpt before
+starting. [Chat import controls and limitations](docs/build-mode.md#import-context-from-a-codex-chat).

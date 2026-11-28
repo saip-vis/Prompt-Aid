@@ -38,6 +38,7 @@ class StartBuild(Input):
     max_turns:int=Field(default=3,ge=1,le=5)
     max_seconds:int=Field(default=600,ge=10,le=1800)
     approved:bool
+    chat_context:str=Field(default='',max_length=12000)
     @model_validator(mode='after')
     def approval(self):
         if self.approved is not True or not self.goal.strip():raise ValueError('Approve a nonempty goal before starting.')
@@ -86,7 +87,19 @@ class RetireCorrection(Input):
     root:str=Field(min_length=1,max_length=4096)
     approved:bool
 
+class ChatImport(Input):
+    root:str=Field(min_length=1,max_length=4096)
+    reference:str=Field(min_length=1,max_length=2048)
+    reference_only:bool=False
+
 def register(app,controller):
+    @app.post('/chats/import')
+    def chat_import(body:ChatImport):
+        from backend.chat_context import local_history,import_context,thread_id
+        root=controller.store.workspace.root(body.root)
+        thread_id(body.reference) # Reject unsupported links before spawning a process.
+        with local_history(controller.codex) as rpc:
+            return import_context(controller.store.workspace,root,body.reference,rpc,body.reference_only)
     @app.get('/regressions')
     def regressions(root:str):
         from backend.regression_memory import list_cases
