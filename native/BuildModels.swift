@@ -1,0 +1,120 @@
+import Foundation
+
+struct BuildConfiguration: Decodable { let roots: [String]; let workerAvailable: Bool
+    enum CodingKeys: String, CodingKey { case roots; case workerAvailable = "worker_available" }
+}
+struct CompletionCheck: Codable {
+    let kind: String; let label: String; let argv: [String]; let path: String?; let text: String?
+    var timeoutSeconds: Int? = nil
+    var rule: String? = nil; var criterionIndices: [Int]? = nil
+    enum CodingKeys: String, CodingKey { case kind,label,argv,path,text,rule; case timeoutSeconds = "timeout_seconds", criterionIndices = "criterion_indices" }
+}
+struct SuggestedCheck: Decodable, Identifiable {
+    let id: String; let title: String; let description: String; let evidence: String; let check: CompletionCheck
+    var checkExplanation: String {
+        if check.kind == "creator_offer" { return "Runs \(check.path ?? "extractor") against frozen synthetic inputs; validates \(check.rule ?? "output")" }
+        return displayCommand(check.argv)
+    }
+}
+struct CheckSuggestions: Decodable {
+    let root: String; let suggestions: [SuggestedCheck]; let notices: [String]; let ready: Bool; let readinessMessage: String
+    var environmentMemory: EnvironmentMemory?
+    enum CodingKeys: String, CodingKey { case root,suggestions,notices,ready; case readinessMessage = "readiness_message", environmentMemory = "environment_memory" }
+}
+
+// Display an argv faithfully; custom checks can round-trip quoted/empty arguments.
+func displayCommand(_ arguments: [String]) -> String {
+    arguments.map { argument in
+        if !argument.isEmpty && argument.allSatisfy({ $0.isLetter || $0.isNumber || "-_./:=*".contains($0) }) { return argument }
+        return "'" + argument.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }.joined(separator: " ")
+}
+struct BuildSpecification: Codable {
+    let root: String; let goal: String; let constraints: [String]; let checks: [CompletionCheck]
+    let maxTurns: Int; let maxSeconds: Int; let approved: Bool
+    var acceptanceCriteria: [String]? = nil
+    enum CodingKeys: String, CodingKey { case root,goal,constraints,checks,approved; case maxTurns = "max_turns", maxSeconds = "max_seconds", acceptanceCriteria = "acceptance_criteria" }
+}
+struct CheckOutcome: Decodable { let label: String; let passed: Bool; let details: String; var status: String?; var reason: String?
+    var cases: [SourceCaseEvidence]?
+    var title: String { (status == "blocked" ? "Couldn’t run · " : passed ? "Passed · " : "Failed · ")+label }
+}
+struct CriterionEvidence: Decodable { let text: String; let status: String; let evidence: String
+    var automatedStatus: String?;var automatedEvidence: [LinkedCheckEvidence]?
+    enum CodingKeys: String,CodingKey { case text,status,evidence;case automatedStatus = "automated_status", automatedEvidence = "automated_evidence" }
+}
+struct LinkedCheckEvidence: Decodable { let label: String;let status: String;let casesPassed: Int;let casesTotal: Int
+    var display: String {
+        let count = casesTotal>0 ? " · \(casesPassed)/\(casesTotal) assertions" : ""
+        return "Automated support: \(label) · \(status)\(count)"
+    }
+    enum CodingKeys: String,CodingKey { case label,status;case casesPassed = "cases_passed", casesTotal = "cases_total" }
+}
+struct RuntimeEvidence: Decodable { let label: String; let status: String; let reason: String; let details: String? }
+struct BuildOutcome: Decodable { let code: String; let title: String; let summary: String }
+struct EnvironmentMemory: Decodable { let updatedAt: String; let results: Results
+    struct Results: Decodable { let preflight: [RuntimeEvidence]?; let checks: [RuntimeEvidence]? }
+    enum CodingKeys: String,CodingKey { case results;case updatedAt = "updated_at" }
+}
+struct BuildPayload: Decodable {
+    let turn: Int; let message: String; let worktree: String?; let checks: [CheckOutcome]
+    var preflight: [RuntimeEvidence]?; var criteria: [CriterionEvidence]?; var workerSummary: String?; var checkStamp: String?
+    enum CodingKeys: String,CodingKey { case turn,message,worktree,checks,preflight,criteria;case workerSummary = "worker_summary", checkStamp = "check_stamp" }
+}
+struct BuildRecord: Decodable, Identifiable {
+    let id: String; let state: String; let spec: BuildSpecification; let payload: BuildPayload; var outcome: BuildOutcome?;var createdAt: String?
+    enum CodingKeys: String,CodingKey { case id,state,spec,payload,outcome;case createdAt = "created_at" }
+    var resultsTitle: String {
+        if state == "failed" { return "This run needs attention" }
+        switch outcome?.code {
+        case "verified": return "Review complete"
+        case "blocked_setup": return "Checks couldn’t run"
+        case "stopped": return "Run stopped"
+        case "working": return "Working on your change"
+        default: return !payload.checks.isEmpty && payload.checks.allSatisfy(\.passed) ? "Ready for your review" : "This run needs attention"
+        }
+    }
+    var resultsMessage: String {
+        if state == "verified",outcome?.code != "verified" { return "Files changed after review. Run the checks again before confirming them." }
+        if outcome?.code == "verified" { return "Checks passed and you confirmed the requested behavior. Changes are ready to inspect." }
+        if outcome?.code == "blocked_setup" { return "Your work is saved. Fix the setup, then run the checks again." }
+        if outcome?.code == "stopped" { return "The run was stopped. Any completed changes are still saved." }
+        if outcome?.code == "working" { return payload.message }
+        if state == "failed" { return "The run couldn’t finish. Your saved work and details are available below." }
+        return !payload.checks.isEmpty && payload.checks.allSatisfy(\.passed) ? "The checks passed. Confirm the requested behavior below." : "Some checks need attention. Review the results below."
+    }
+    var historyLabel: String {
+        let parser = ISO8601DateFormatter();parser.formatOptions = [.withInternetDateTime,.withFractionalSeconds]
+        let date = createdAt.flatMap { parser.date(from:$0) }
+        let time = date?.formatted(date:.abbreviated,time:.shortened) ?? String(id.prefix(6))
+        let status = state == "failed" ? "Couldn’t finish" : outcome?.title ?? state.replacingOccurrences(of:"_",with:" ")
+        return time+" · "+status
+    }
+}
+struct BuildList: Decodable { let builds: [BuildRecord] }
+struct BuildEvent: Decodable, Identifiable {
+    let seq: Int; let kind: String; let payload: EventPayload
+    var id: Int { seq }
+    struct EventPayload: Decodable { let summary: String?; let text: String?; let command: String?; let message: String?; let label: String?; let status: String?; let details: String? }
+    var summary: String { payload.text ?? payload.summary ?? payload.command ?? payload.message ?? payload.label ?? kind.replacingOccurrences(of:"_",with:" ") }
+}
+struct BuildEvents: Decodable { let events: [BuildEvent] }
+struct BuildDiff: Decodable { let diff: String }
+
+// Split a user-approved executable/arguments without shell expansion.
+func commandArguments(_ command: String) throws -> [String] {
+    var result: [String] = [], token = "", quote: Character?, escaped = false, started = false
+    for c in command {
+        if escaped { token.append(c); escaped = false; started = true; continue }
+        if c == "\\" && quote != "'" { escaped = true; started = true; continue }
+        if let q = quote { if c == q { quote = nil } else { token.append(c) }; continue }
+        if c == "\"" || c == "'" { quote = c; started = true }
+        else if c.isWhitespace { if started { result.append(token); token = ""; started = false } }
+        else { token.append(c); started = true }
+    }
+    guard quote == nil && !escaped else { throw ServiceError.message("Close the quotes in the completion command.") }
+    if started { result.append(token) }
+    guard !result.isEmpty else { throw ServiceError.message("Enter a completion command.") }
+    return result
+}
+
