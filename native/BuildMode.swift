@@ -203,7 +203,6 @@ import SwiftUI
                     Text("Describe a change. Choose checks. Review the result.").foregroundStyle(.secondary)
                 }
                 Spacer()
-                if session.demo?.spec != nil { Button("Creator-offer demo") { session.loadDemo() }.disabled(session.active || session.busy) }
                 if session.active { Button("Stop build",role:.destructive) { session.stop() }.buttonStyle(.borderedProminent) }
                 Button("Reconnect") { Task { await session.connect() } }.disabled(session.active)
             }

@@ -22,7 +22,7 @@ service. Setup refuses to overwrite an unrelated nonempty directory, and reuses
 an existing marked demo without resetting its work. Models are optional for local
 retrieval; a real Build still needs the signed-in Codex CLI.
 
-Choose **Creator-offer demo**. This fills the goal, constraints, four criteria,
+Select **creator-inbox** in the **Project** menu. This fills the goal, constraints, four criteria,
 and four protected checks. Review them and approve **Start building**. It measures
 the seeded code before starting the worker, then checks each worker result against
 the same frozen examples. A coding worker may use account quota. Loading a preset,
