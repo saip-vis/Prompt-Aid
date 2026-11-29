@@ -39,6 +39,7 @@ class StartBuild(Input):
     max_seconds:int=Field(default=600,ge=10,le=1800)
     approved:bool
     chat_context:str=Field(default='',max_length=12000)
+    checkpoint_on_start:bool=False
     design_research:bool=True
     timed_improvement:bool=False
     allow_feature_additions:bool=False
@@ -150,13 +151,8 @@ def register(app,controller):
         from backend.builds import git
         root=controller.store.workspace.root(root)
         result=suggest_checks(root)
-        repository=git(root,'rev-parse','--show-toplevel',check=False)
-        ready=repository.returncode==0 and repository.stdout.strip()==root
-        if ready:
-            ready=git(root,'rev-parse','--verify','HEAD',check=False).returncode==0 and not git(root,'status','--porcelain').stdout.strip()
-        return {'root':root,**result,'environment_memory':controller.store.environment(root),'ready':ready,'readiness_message':
-            'Your project is ready. Changes will be made in a separate worktree.' if ready else
-            'Save a clean Git checkpoint before starting: commit or stash your changes. Prompt Aid will leave your original files untouched.'}
+        from backend.checkpoints import readiness
+        return {'root':root,**result,'environment_memory':controller.store.environment(root),**readiness(root)}
     @app.get('/builds')
     def builds():return {'builds':controller.store.list()}
     @app.post('/builds')
