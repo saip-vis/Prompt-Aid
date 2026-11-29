@@ -53,3 +53,11 @@ links and research limitations. No additional design approval is required.
 Use `checkpoint_on_start:true` with the already-approved build specification to
 save current tracked/non-ignored files as a local starting snapshot. This leaves
 the source branch, staged changes and working files unchanged; no push occurs.
+
+
+To continue cumulative work, call `projectVersions(root)`, review `latest`, and
+start with `base_build_id:latest.id` and `base_stamp:latest.stamp`. Do not combine
+these with `checkpoint_on_start:true`. The prior result stays unchanged and the
+new session gets its own worktree and verification evidence. Refresh before
+approval when the result fingerprint changes. An omitted base starts from the
+original project files for API compatibility.

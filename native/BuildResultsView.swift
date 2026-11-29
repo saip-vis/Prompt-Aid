@@ -33,6 +33,7 @@ struct ResultCard: ViewModifier {
                 ScrollView {
                     VStack(alignment:.leading,spacing:20) {
                         if let job = session.job {
+                            ResultVersionInfo(job:job)
                             if job.spec.timedImprovement == true { ImprovementProgress(session:session,job:job) }
                             ResultSummaryView(session:session,job:job)
                             if !session.active {
@@ -62,7 +63,7 @@ struct ResultCard: ViewModifier {
                                 .font(.subheadline).padding(.top,4)
                             if !session.active {
                                 HStack {
-                                    Button("New build") { session.newBuild();proxy.scrollTo("top",anchor:.top) }
+                                    Button("New session") { session.newBuild();proxy.scrollTo("top",anchor:.top) }
                                     Button("Run checks again") { session.recheck() }.help("Reruns the approved checks for up to three minutes. No coding worker or new AI request.")
                                 }.disabled(session.busy)
                             }

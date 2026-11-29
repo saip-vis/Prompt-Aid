@@ -3,7 +3,7 @@ export type CommandCheck = {kind:'command'; label:string; argv:string[]; timeout
 export type FileCheck = {kind:'file_exists'|'file_contains'; label:string; path:string; text?:string; criterion_indices?:number[]};
 export type CreatorCheck = {kind:'creator_offer';label:string;path:string;rule:'budget'|'currency'|'deadline'|'source_evidence';argv?:[];criterion_indices:number[]};
 export type CompletionCheck = CommandCheck|FileCheck|CreatorCheck;
-export interface BuildSpecification {root:string;goal:string;constraints?:string[];acceptance_criteria?:string[];checks:CompletionCheck[];max_turns?:number;max_seconds?:number;approved:true;chat_context?:string;checkpoint_on_start?:boolean;timed_improvement?:boolean;design_research?:boolean;allow_feature_additions?:boolean;focus?:'ui'|'accessibility'|'reliability'|'performance'}
+export interface BuildSpecification {root:string;goal:string;constraints?:string[];acceptance_criteria?:string[];checks:CompletionCheck[];max_turns?:number;max_seconds?:number;approved:true;chat_context?:string;base_build_id?:string;base_stamp?:string;checkpoint_on_start?:boolean;timed_improvement?:boolean;design_research?:boolean;allow_feature_additions?:boolean;focus?:'ui'|'accessibility'|'reliability'|'performance'}
 export interface CaseEvidence {case_id:string;passed:boolean;reason:string;expected:unknown;actual:unknown;source?:string}
 export interface CheckEvidence {label:string;passed:boolean;status?:string;details:string;cases?:CaseEvidence[]}
 export interface BuildRecord {id:string;root:string;state:string;spec:BuildSpecification;outcome?:{code:string;title:string;summary:string};payload:{design_brief?:{status:string;direction:string;rationale:string;priorities:string[];skills:string[];sources:{title:string;url:string;takeaway:string}[];limitations:string;research_observed?:boolean};agent_role?:string;remaining_seconds?:number;turn:number;message:string;worktree:string|null;checks:CheckEvidence[];criteria?:{text:string;status:string;evidence:string;automated_status?:string}[]}}
@@ -40,6 +40,7 @@ export class PromptAidClient {
     } finally {reader.releaseLock();}
   }
   #id(id:string):string {if(!/^[a-zA-Z0-9-]{1,80}$/.test(id))throw new Error('Invalid build ID.');return id;}
+  projectVersions(root:string):Promise<{latest:{id:string;created_at:string;goal:string;stamp:string;state:string;path:string}|null;unavailable:boolean;notice:string}> {return this.#request('/projects/versions?'+new URLSearchParams({root}));}
   listBuilds():Promise<{builds:BuildRecord[]}> {return this.#request('/builds');}
   getBuild(id:string):Promise<BuildRecord> {return this.#request(`/builds/${this.#id(id)}`);}
   startBuild(spec:BuildSpecification):Promise<BuildRecord> {
