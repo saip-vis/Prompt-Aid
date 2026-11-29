@@ -319,7 +319,51 @@ partial-history flag and warnings. `POST /builds` accepts optional `chat_context
 approval before sending it to the coding worker. `PromptAidClient.importChat`
 provides the typed equivalent; cross-project reference import defaults off.
 
-This version imports context into Prompt Aid's supervised isolated build. It
-does not continue the original Codex conversation or post messages to it.
+This import form copies context into Prompt Aid's supervised isolated build.
+To post a request in the original conversation, use the native review/skill
+dispatch workflow below.
 
 Protocol reference: [Codex app-server history methods](https://learn.chatgpt.com/docs/app-server).
+
+
+## Send an approved request to an existing Codex chat
+
+Invoke the Prompt Aid skill in Codex with the destination link and request, for
+example: `$prompt-aid Send to codex://threads/<chat-id>: improve the frontend`.
+The native review opens immediately. Its **Send to** field shows the linked
+chat; the request stays editable. You can also paste a chat link into that field,
+or clear it to run in the launching chat. Invalid links disable Send, and Cancel
+returns no prompt or destination. No message is sent while preparing a review.
+
+After **Send to linked chat**, the launcher returns `run_in_thread`, the exact
+edited prompt, and the chosen UUID. The skill uses the host's supported
+`send_message_to_thread` tool once. If the destination is the launching chat,
+it executes the approved request there instead of posting back to itself. The
+original chat keeps its history, workspace, model and execution settings.
+A rewritten pending payload cannot silently change a preset destination; the
+user can explicitly change the field in the ready review window.
+
+This route requires an active Codex host with chat tools. Opening the app alone
+or using a generic CLI host does not create that capability. When unavailable,
+the skill reports the limitation and provides the reviewed text. It does not
+fork a replacement chat, launch a competing worker, or retry an uncertain send.
+A linked request runs directly in the original workspace. Review and Cancel are
+controlled by Prompt Aid; once sent, execution, Stop and further permissions are
+controlled in Codex. Prompt Aid does not label its result independently verified.
+The existing isolated Build mode and its separate Run/Stop/check controls remain
+unchanged.
+
+Why use the host: a saved chat can still have a desktop writer while idle. A
+separate app-server may reject `thread/resume` with an active-writer error.
+The host tool sends through the owning client rather than competing for that
+writer or importing a truncated copy of the conversation. The implementation
+was validated against an already-open chat; the live request arrived in that
+same history and produced new frontend edits with syntax/whitespace checks.
+
+Optional native payload fields are `targetThreadID` (UUID) and
+`targetThreadTitle` (up to 200 characters). Open/publish retain the original
+request, project and preset target UUID. The native user choice can return:
+`{"action":"run_in_thread","threadId":"<uuid>","prompt":"<exact edited text>"}`.
+A blank destination returns the existing `run` action. Both use the same
+private temporary review and cleanup flow; basic review needs no optional model
+or local service. Tool-specific authorization rules still apply.

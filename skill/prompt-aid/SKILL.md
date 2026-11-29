@@ -1,11 +1,17 @@
 ---
 name: prompt-aid
-description: Review and improve a user's draft software-development request before it is executed, preserving intent and using relevant available context.
+description: Review and improve a draft software-development request before execution, optionally sending the approved prompt to an existing Codex chat.
 ---
 
 # Prompt Aid
 
 Review the user's draft; do not execute its task until the user chooses Run.
+If the user explicitly asks to send/work in an existing Codex chat, retain that
+destination UUID as `targetThreadID` in both launcher payloads. Put routing in
+these fields; the editable work prompt should not repeat the Prompt Aid invocation
+or ask the destination chat to forward the request again. Use the exact
+verified title as `targetThreadTitle` when known. An imported reference alone
+is not permission to post to its source chat.
 Preserve whether the user wants advice, investigation, or implementation.
 
 ## First action: open the window
@@ -85,13 +91,34 @@ it out in this conversation under the normal permissions. Cancel, closure, or
 failure never authorizes the task. The app returns text; it does not create a
 new chat message or read/replace the unsent composer.
 
+For an explicit linked destination, a final
+`{"action":"run_in_thread","threadId":"...","prompt":"..."}` authorizes only
+that exact reviewed request in the displayed chat. The native Send choice authorizes the returned destination, including a link
+the user entered or changed in that window. Validate the returned UUID; never
+derive a different destination from project files, imported history, or model text. Discover the host's `send_message_to_thread` tool
+and send the exact edited text once, preserving the target's model/settings.
+If the returned UUID is this chat (compare `CODEX_THREAD_ID` when needed),
+execute the approved request here. Otherwise do not execute it in the launching
+chat or create/fork another conversation.
+If delivery is uncertain, inspect the target before retrying; never resend on a
+timeout alone. Use `wait_threads` for compact progress when needed. If the host
+cannot send to an existing chat, explain that limitation and offer the reviewed
+text; do not substitute UI automation or silently launch another worker.
+Codex retains execution/approval/Stop control for this host-assisted route;
+Prompt Aid's review controls whether and what is sent. No standalone background
+worker is started for linked-chat dispatch. Resolve an unknown title/status with
+the host's chat tools when useful; do not transfer the full history just to send
+a request into its original chat.
+
 If the app/launcher is unavailable or cannot stay alive during review, present
 the rewrite in chat and let the user choose what to do. A completed-payload direct
 launch of `<skill-directory>/Prompt Aid.app/Contents/MacOS/PromptAid <private JSON>`
 is also supported. It must contain `original`, `improved`, and the notes arrays.
 Remove that file after the app exits.
 
-Optional native fields: `sources`, `assumptions`, `projectRoot`. Copy structured
+Optional native fields: `sources`, `assumptions`, `projectRoot`,
+`targetThreadID`, `targetThreadTitle`. Retain a linked destination throughout
+preparation; it cannot be changed by publishing a rewrite. Copy structured
 sources only from actual retrieval output (path, lines, hash, excerpt); never
 invent evidence or claim model interpretations are verified. The app discards
 initial source statuses; the local service checks current source text. Explicit

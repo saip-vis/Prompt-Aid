@@ -1,6 +1,7 @@
 """Small stdlib-only launcher, atomic publisher, and bounded context helper."""
 import argparse,json,os,subprocess,sys,tempfile,time
 from pathlib import Path
+from uuid import UUID
 HERE=Path(__file__).resolve().parent
 
 def read_input():
@@ -15,6 +16,11 @@ def validate(data,pending=False):
     if not isinstance(original,str) or not original.strip() or len(original)>12000:raise ValueError('Invalid original request.')
     if not isinstance(improved,str) or len(improved)>16000 or (not pending and not improved.strip()):raise ValueError('Invalid suggested prompt.')
     if data.get('projectRoot') is not None and (not isinstance(data['projectRoot'],str) or not Path(data['projectRoot']).is_absolute()):raise ValueError('Choose an explicit absolute project root.')
+    if data.get('targetThreadID') is not None:
+        if not isinstance(data['targetThreadID'],str):raise ValueError('Invalid destination chat ID.')
+        try:UUID(data['targetThreadID'])
+        except ValueError:raise ValueError('Invalid destination chat ID.') from None
+    if data.get('targetThreadTitle') is not None and (not isinstance(data['targetThreadTitle'],str) or len(data['targetThreadTitle'])>200):raise ValueError('Invalid destination title.')
     for field in ['changes','questions','limitations','evidence','assumptions']:
         if field in data and (not isinstance(data[field],list) or any(not isinstance(x,str) for x in data[field])):raise ValueError('Invalid review notes.')
 
@@ -22,7 +28,7 @@ def publish(path,data):
     info=path.lstat()
     if path.is_symlink() or not path.is_file() or info.st_uid!=os.getuid() or info.st_mode & 0o077:raise ValueError('Use the private review_file returned by open.')
     previous=json.loads(path.read_text());validate(data)
-    if not previous.get('pending') or previous['original']!=data['original'] or previous.get('projectRoot')!=data.get('projectRoot'):raise ValueError('Final review must retain the original request and project.')
+    if not previous.get('pending') or previous['original']!=data['original'] or previous.get('projectRoot')!=data.get('projectRoot') or previous.get('targetThreadID')!=data.get('targetThreadID'):raise ValueError('Final review must retain the original request and project.')
     data={**data,'pending':False}
     raw=json.dumps(data,ensure_ascii=False).encode()
     if len(raw)>128000:raise ValueError('Review input is too large.')
@@ -35,7 +41,8 @@ def publish(path,data):
 def open_review(data,metrics=None):
     validate(data,pending=True)
     payload={'original':data['original'],'improved':'','pending':True,**{k:[] for k in ['changes','questions','limitations','evidence']}}
-    if data.get('projectRoot') is not None:payload['projectRoot']=data['projectRoot']
+    for key in ['projectRoot','targetThreadID','targetThreadTitle']:
+        if data.get(key) is not None:payload[key]=data[key]
     with tempfile.TemporaryDirectory(prefix='prompt-aid-review-') as directory:
         path=Path(directory)/'review.json';path.write_text(json.dumps(payload));path.chmod(0o600)
         print(json.dumps({'event':'review_starting','review_file':str(path)}),flush=True)

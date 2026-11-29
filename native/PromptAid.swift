@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 final class ReviewSession: ObservableObject {
     @Published var review: Review
+    @Published var destinationReference: String
     @Published var draft: String
     @Published var sources: [SourceEvidence] = []
     @Published var excluded: Set<String> = []
@@ -26,6 +27,7 @@ final class ReviewSession: ObservableObject {
 
     init(_ review: Review) {
         self.review = review; self.draft = review.improved
+        self.destinationReference = review.targetThreadID.map { "codex://threads/"+$0 } ?? ""
         self.sources = (review.sources ?? []).map { source in var value = source; value.status = nil; return value }
         self.assumptions = review.assumptions ?? []
         do { client = try ServiceClient.configured() }
@@ -194,15 +196,22 @@ final class ReviewSession: ObservableObject {
         }
     }
 
+    var destinationValid: Bool { (try? destinationThreadID(destinationReference)) != nil || destinationReference.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+    var destinationLabel: String {
+        guard let id = try? destinationThreadID(destinationReference) else { return destinationReference.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? "Runs in this Codex chat." : "Enter a valid chat link before sending." }
+        if id == review.targetThreadID?.lowercased() { return review.destinationLabel }
+        return "Send to Codex chat · "+id
+    }
     func finish(_ action: String) {
         guard !completed else { return }
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if action == "run" && (review.isPreparing || trimmed.isEmpty || draft.count > 16000) { return }
+        let output: [String:String]
+        do { output = try review.result(action:action,prompt:draft,destinationReference:destinationReference) }
+        catch { status = error.localizedDescription;return }
         task?.cancel()
         updateTask?.cancel()
         completed = true
-        var output: [String: String] = ["action": action]
-        if action == "run" { output["prompt"] = draft }
         if let data = try? JSONSerialization.data(withJSONObject: output),
            let json = String(data: data, encoding: .utf8) {
             print(json)
@@ -314,17 +323,23 @@ struct ReviewView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider().overlay(.white.opacity(0.12))
+            HStack {
+                Text("Send to").font(.caption)
+                TextField("This chat, or paste a Codex chat link",text:$session.destinationReference)
+                    .textFieldStyle(.roundedBorder).disabled(session.review.isPreparing)
+                    .accessibilityLabel("Destination Codex chat link, blank for this chat")
+            }
             HStack(spacing: 12) {
-                Text("Runs in this Codex chat.")
+                Text(session.destinationLabel)
                     .font(.system(size: 11)).foregroundStyle(soft)
                 Spacer(minLength: 5)
                 Button("Cancel") { session.finish("cancel") }.keyboardShortcut(.cancelAction)
                     .buttonStyle(.bordered)
-                Button("Run with Codex →") { session.finish("run") }
+                Button(session.destinationReference.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? "Run with Codex →" : "Send to linked chat →") { session.finish("run") }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
                     .tint(accent)
-                    .disabled(session.review.isPreparing || session.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session.draft.count > 16000)
+                    .disabled(!session.destinationValid || session.review.isPreparing || session.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session.draft.count > 16000)
             }.controlSize(.large)
         }
         .padding(15)
