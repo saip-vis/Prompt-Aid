@@ -39,9 +39,10 @@ import SwiftUI
             HStack {
                 Text("Improvement session").font(.headline)
                 Spacer()
-                Text(remaining+" remaining").font(.subheadline).monospacedDigit()
+                if job.running || (job.state == "needs_input" && job.payload.pauseRequested == true) { Text(remaining+" remaining").font(.subheadline).monospacedDigit() }
+                else { Text("Not running").font(.subheadline).foregroundStyle(.secondary) }
             }
-            Text(session.active ? (job.payload.agentRole == "ideator" ? "Ideator · researching a design direction" : job.payload.agentRole == "evaluator" ? "Evaluator · reviewing and planning" : "Builder · making one focused change") : "Session paused or finished").font(.subheadline)
+            Text(job.sessionStatus).font(.subheadline).bold()
             if let brief = job.payload.designBrief {
                 VStack(alignment:.leading,spacing:8) {
                     Text("Design direction").font(.subheadline).bold()
@@ -79,6 +80,7 @@ import SwiftUI
                     Button("Continue with remaining time") { session.continueTimed() }.disabled(session.busy || (job.payload.remainingSeconds ?? 0)<1)
                     Button("Stop",role:.destructive) { session.stop() }.disabled(session.busy)
                 }
+                if job.state == "failed" && job.payload.turn == 0 { Button("Edit & retry") { session.newBuild() } }
                 if !session.active,let path = job.payload.worktree { Button("Open result folder") { NSWorkspace.shared.open(URL(fileURLWithPath:path)) } }
                 Text("Cycle \(job.payload.turn)/\(job.spec.maxTurns)").font(.caption).foregroundStyle(.secondary)
             }

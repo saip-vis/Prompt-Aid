@@ -49,3 +49,7 @@ class CheckpointTests(BuildFixture):
         with self.assertRaises(InterruptedError):
             run(self.root,'-c','alias.pause=!sleep 5','pause',deadline=started+.15)
         self.assertLess(time.monotonic()-started,3)
+    def test_parent_workspace_with_nested_repository_is_not_a_build_target(self):
+        nested=self.root/'actual-project';nested.mkdir();subprocess.run(['git','init','-q',str(nested)],check=True)
+        state=readiness(self.root);self.assertFalse(state['checkpoint_available']);self.assertIn('actual-project',state['readiness_message'])
+        with self.assertRaisesRegex(ValueError,'Choose the specific project'):create(self.root,self.directory/'checkpoint','nested-parent')

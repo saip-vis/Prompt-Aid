@@ -72,8 +72,27 @@ struct BuildPayload: Decodable {
 struct BuildRecord: Decodable, Identifiable {
     let id: String; let state: String; let spec: BuildSpecification; let payload: BuildPayload; var outcome: BuildOutcome?;var createdAt: String?
     enum CodingKeys: String,CodingKey { case id,state,spec,payload,outcome;case createdAt = "created_at" }
+    var running: Bool { ["queued","preparing","preflight","working","checking","correcting","stopping"].contains(state) }
+    var sessionStatus: String {
+        switch state {
+        case "failed": return payload.turn == 0 ? "Failed before coding started" : "Failed · not running"
+        case "blocked_setup": return "Blocked by setup · not running"
+        case "stopped": return "Stopped"
+        case "budget_exhausted": return "Session limit reached · not running"
+        case "needs_input": return payload.pauseRequested == true ? "Paused" : "Waiting for your input"
+        case "needs_review": return "Finished · ready for your review"
+        case "verified": return "Review complete"
+        case "queued","preparing": return "Preparing your project"
+        case "preflight": return "Checking project setup"
+        case "stopping": return "Stopping…"
+        default:
+            if payload.agentRole == "ideator" { return "Ideator · researching a design direction" }
+            if payload.agentRole == "evaluator" { return "Evaluator · reviewing the result" }
+            return state == "checking" ? "Running checks" : "Builder · improving your project"
+        }
+    }
     var resultsTitle: String {
-        if state == "failed" { return "This run needs attention" }
+        if state == "failed" { return sessionStatus }
         switch outcome?.code {
         case "verified": return "Review complete"
         case "blocked_setup": return "Checks couldn’t run"
@@ -88,7 +107,7 @@ struct BuildRecord: Decodable, Identifiable {
         if outcome?.code == "blocked_setup" { return "Your work is saved. Fix the setup, then run the checks again." }
         if outcome?.code == "stopped" { return "The run was stopped. Any completed changes are still saved." }
         if outcome?.code == "working" { return payload.message }
-        if state == "failed" { return "The run couldn’t finish. Your saved work and details are available below." }
+        if state == "failed" { return payload.turn == 0 ? "No coding agent ran. Fix the issue above, then choose Edit & retry." : "Execution has stopped. Review the retained work and error details." }
         return !payload.checks.isEmpty && payload.checks.allSatisfy(\.passed) ? "The checks passed. Confirm the requested behavior below." : "Some checks need attention. Review the results below."
     }
     var historyLabel: String {

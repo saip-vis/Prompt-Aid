@@ -40,6 +40,7 @@ import SwiftUI
         } catch { status = error.localizedDescription }
     }
     func changeProject(_ value: String) {
+        if value == "__open__" { openProject();return }
         if value == "__new__" { createProject();return }
         if value == "__chat__" { showChatProject = true;return }
         if value == demo?.spec?.root { loadDemo();return }
@@ -65,6 +66,22 @@ import SwiftUI
         useSuggestedChecks = true;approved = false;advanced = false
         status = "Update the goal and choose checks for a new build."
         Task { await findChecks() }
+    }
+    func openProject() {
+        guard !active,!busy else { return }
+        let panel = NSOpenPanel();panel.title = "Choose your project folder";panel.prompt = "Use project";panel.canChooseDirectories = true;panel.canChooseFiles = false;panel.allowsMultipleSelection = false
+        panel.message = "Choose the specific Git repository containing the files you want to improve."
+        guard panel.runModal() == .OK,let url = panel.url else { return }
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                guard let client else { return }
+                let result: ProjectCreated = try await client.request("/projects/open",method:"POST",body:["root":url.path,"approved":true])
+                roots = result.roots;root = result.root;referenceOnlyChat = !chatContext.isEmpty;useSuggestedChecks = true
+                await findChecks();status = "Selected project. Review the goal, then start."
+            } catch { status = error.localizedDescription;readinessMessage = status }
+        }
     }
     func createProject() {
         guard !active,!busy else { return }
@@ -331,6 +348,7 @@ VStack(alignment:.leading,spacing:10) {
                         Picker("Project",selection:Binding(get:{ session.root },set:{ session.changeProject($0) })) {
                             ForEach(session.roots,id:\.self) { Text(URL(fileURLWithPath:$0).lastPathComponent).tag($0) }
                             Divider()
+                            Text("Choose project folder…").tag("__open__")
                             Text("Start a new project…").tag("__new__")
                             Text("Paste a Codex chat…").tag("__chat__")
                         }.labelsHidden()
