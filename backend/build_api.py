@@ -39,6 +39,7 @@ class StartBuild(Input):
     max_seconds:int=Field(default=600,ge=10,le=1800)
     approved:bool
     chat_context:str=Field(default='',max_length=12000)
+    design_research:bool=True
     timed_improvement:bool=False
     allow_feature_additions:bool=False
     focus:Literal['ui','accessibility','reliability','performance']='ui'

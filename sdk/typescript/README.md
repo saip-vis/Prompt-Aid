@@ -44,3 +44,8 @@ and `stop(id)`. Resume cannot increase the original timed budget. `createProject
 and `openProject` require explicit approval; `projectFromChat` only previews chat
 metadata. Import its history separately with `importChat` and review that excerpt.
 Timed work runs in a separate worktree, not in the referenced desktop chat.
+
+`design_research:true` (default) enables automatic ideation for timed `focus:'ui'`
+sessions. Set it to `false` for local-only design work. `payload.design_brief`
+contains the saved direction, priorities, selected local skills, advisory source
+links and research limitations. No additional design approval is required.

@@ -65,4 +65,11 @@ final class BuildModelsTests: XCTestCase {
         let value = try XCTUnwrap(JSONSerialization.jsonObject(with:JSONEncoder().encode(spec)) as? [String:Any])
         XCTAssertEqual(value["timed_improvement"] as? Bool,true);XCTAssertEqual(value["allow_feature_additions"] as? Bool,false)
     }
+    func testAutomaticDesignBriefAndSourceLinksDecode() throws {
+        let json = #"{"turn":0,"message":"Researching","worktree":"/result","checks":[],"agent_role":"ideator","design_brief":{"status":"ready","direction":"Quiet editorial layout","rationale":"Clear hierarchy","priorities":["Visible focus"],"skills":["unslop"],"sources":[{"title":"WCAG","url":"https://www.w3.org/WAI/","takeaway":"Keep focus visible"}],"limitations":"Not visually tested","research_observed":true}}"#
+        let payload = try JSONDecoder().decode(BuildPayload.self,from:Data(json.utf8))
+        XCTAssertEqual(payload.agentRole,"ideator");XCTAssertEqual(payload.designBrief?.sources.first?.title,"WCAG")
+        XCTAssertEqual(payload.designBrief?.researchObserved,true)
+    }
+
 }

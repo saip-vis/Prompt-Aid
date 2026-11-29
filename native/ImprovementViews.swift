@@ -14,6 +14,10 @@ import SwiftUI
                     Text("Reliability").tag("reliability")
                     Text("Performance").tag("performance")
                 }
+                if session.focus == "ui" {
+                    Toggle("Research design references",isOn:$session.designResearch)
+                    Text("Ideator chooses a direction and relevant installed skills automatically. Research shares the session timer; no design approval interruptions.").font(.caption).foregroundStyle(.secondary)
+                }
                 Stepper("Up to \(session.minutes) minutes",value:$session.minutes,in:1...30)
                 Toggle("Allow small feature additions within this goal",isOn:$session.allowFeatureAdditions).font(.caption)
                 Text("Original files stay untouched. Available UI-polish guidance is supplied to the builder. AI assessments still need your final review.").font(.caption).foregroundStyle(.secondary)
@@ -37,7 +41,24 @@ import SwiftUI
                 Spacer()
                 Text(remaining+" remaining").font(.subheadline).monospacedDigit()
             }
-            Text(session.active ? (job.payload.agentRole == "evaluator" ? "Evaluator · reviewing and planning" : "Builder · making one focused change") : "Session paused or finished").font(.subheadline)
+            Text(session.active ? (job.payload.agentRole == "ideator" ? "Ideator · researching a design direction" : job.payload.agentRole == "evaluator" ? "Evaluator · reviewing and planning" : "Builder · making one focused change") : "Session paused or finished").font(.subheadline)
+            if let brief = job.payload.designBrief {
+                VStack(alignment:.leading,spacing:8) {
+                    Text("Design direction").font(.subheadline).bold()
+                    Text(brief.direction).textSelection(.enabled)
+                    DisclosureGroup("References & priorities") {
+                        Text(brief.rationale).font(.caption).textSelection(.enabled)
+                        ForEach(Array(brief.priorities.enumerated()),id:\.offset) { _,priority in Text("• "+priority).font(.caption) }
+                        ForEach(Array(brief.sources.enumerated()),id:\.offset) { _,source in
+                            if let url = URL(string:source.url),url.scheme == "https" { Link(source.title,destination:url).font(.caption) }
+                            Text(source.takeaway).font(.caption).foregroundStyle(.secondary)
+                        }
+                        if !brief.skills.isEmpty { Text("Selected skills: "+brief.skills.joined(separator:", ")).font(.caption) }
+                        Text(brief.status == "fallback" ? "Research unavailable · continuing with local guidance" : "Automatically selected · references are advisory").font(.caption).foregroundStyle(.secondary)
+                        Text(brief.limitations).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                }
+            }
             if job.state == "failed" || job.payload.evaluation == nil { Text(job.payload.message).font(.caption).textSelection(.enabled) }
             if let improvement = job.payload.currentImprovement,!improvement.isEmpty { Text(improvement).font(.body).textSelection(.enabled) }
             if let evaluation = job.payload.evaluation {
