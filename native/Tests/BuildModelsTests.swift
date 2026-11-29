@@ -81,4 +81,11 @@ final class BuildModelsTests: XCTestCase {
         XCTAssertEqual(object["checkpoint_on_start"] as? Bool,true)
     }
 
+    func testFailedBeforeCodingIsUnambiguouslyNotRunning() throws {
+        let json = #"{"id":"failed","state":"failed","spec":{"root":"/project","goal":"Improve","constraints":[],"checks":[],"max_turns":6,"max_seconds":1200,"approved":true},"payload":{"turn":0,"message":"Choose the actual project","worktree":null,"checks":[],"remaining_seconds":1199}}"#
+        let record = try JSONDecoder().decode(BuildRecord.self,from:Data(json.utf8))
+        XCTAssertFalse(record.running);XCTAssertEqual(record.sessionStatus,"Failed before coding started")
+        XCTAssertEqual(record.resultsTitle,"Failed before coding started");XCTAssertTrue(record.resultsMessage.contains("No coding agent ran"))
+    }
+
 }

@@ -472,3 +472,8 @@ the snapshot abort preparation and ask you to retry. Checkpoint work shares the
 session deadline and Stop control. Normal clean-project starts keep their existing
 behavior, and API callers must explicitly send `checkpoint_on_start:true` to start
 from unsaved work.
+
+A folder containing separate nested Git projects is not a valid checkpoint target.
+Use **Project → Choose project folder…** to select the actual repository. Failed
+sessions show **Not running**, their failure reason and **Edit & retry**, and do
+not display a frozen remaining-time clock.

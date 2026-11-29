@@ -34,11 +34,23 @@ def run(root,*args,index=None,check=True,input=None,stop=None,deadline=None):
     return result
 
 
+def nested_projects(root):
+    found=[]
+    with os.scandir(root) as entries:
+        for i,entry in enumerate(entries):
+            if i>=256:break
+            if entry.name.startswith('.') or not entry.is_dir(follow_symlinks=False):continue
+            if (Path(entry.path)/'.git').exists():found.append(entry.name)
+    return sorted(found)
+
+
 def readiness(root,stop=None,deadline=None):
     def git(*args,**kwargs):return run(root,*args,stop=stop,deadline=deadline,**kwargs)
     root=str(Path(root).resolve());repo=git('rev-parse','--show-toplevel',check=False)
     valid=repo.returncode==0 and repo.stdout.decode().strip()==root
     if not valid:return {'ready':False,'checkpoint_available':False,'readiness_message':'Choose the Git project root, or start a new project from the Project menu.'}
+    nested=nested_projects(root)
+    if nested:return {'ready':False,'checkpoint_available':False,'readiness_message':'This folder contains separate Git projects ('+', '.join(nested[:4])+'). Choose the specific project using Project → Choose project folder…'}
     conflicts=bool(git('ls-files','-u','-z').stdout)
     if conflicts:return {'ready':False,'checkpoint_available':False,'readiness_message':'Resolve this project’s Git conflicts before starting. Your files have not been changed.'}
     head=git('rev-parse','--verify','HEAD',check=False)
@@ -50,10 +62,11 @@ def readiness(root,stop=None,deadline=None):
 
 def create(root,directory,id,stop=None,deadline=None):
     def git(*args,**kwargs):return run(root,*args,stop=stop,deadline=deadline,**kwargs)
-    if not readiness(root,stop,deadline)['checkpoint_available']:
+    state=readiness(root,stop,deadline)
+    if not state['checkpoint_available']:
         head=git('rev-parse','--verify','HEAD',check=False)
         if readiness(root,stop,deadline)['ready']:return head.stdout.decode().strip(),None
-        raise ValueError('This project cannot be checkpointed yet. Resolve Git conflicts or select its exact Git root.')
+        raise ValueError(state['readiness_message'])
     # A submodule is a separate project; a parent snapshot cannot capture its dirty files.
     entries=git('ls-files','--stage','-z').stdout.split(b'\0')
     for entry in entries:
@@ -69,6 +82,8 @@ def create(root,directory,id,stop=None,deadline=None):
         parent=git('rev-parse','--verify','HEAD',check=False)
         git('read-tree',parent.stdout.decode().strip() if parent.returncode==0 else '--empty',index=index)
         git('add','-A','--','.',index=index)
+        embedded=[entry.split(b'\t',1)[1].decode(errors='replace') for entry in git('ls-files','--stage','-z',index=index).stdout.split(b'\0') if entry.startswith(b'160000 ')]
+        if embedded:raise ValueError('This folder contains a separate Git project: '+embedded[0]+'. Choose that project folder instead of its parent.')
         # Detect edits while Git captured files, rather than silently starting from mixed work.
         if git('diff','--quiet','--',index=index,check=False).returncode or git('ls-files','--others','--exclude-standard','-z',index=index).stdout:
             raise ValueError('Project files changed while saving the checkpoint. Try Create checkpoint & start again.')
