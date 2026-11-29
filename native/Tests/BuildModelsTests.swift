@@ -55,4 +55,14 @@ final class BuildModelsTests: XCTestCase {
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with:encoded) as? [String:Any])
         XCTAssertEqual(object["chat_context"] as? String,spec.chatContext)
     }
+
+    func testTimedAgentStatusAndExplicitSessionOptionsDecode() throws {
+        let json = #"{"turn":2,"message":"Checking work","worktree":"/result","checks":[],"agent_role":"evaluator","remaining_seconds":83.5,"pause_requested":true,"evaluation":{"decision":"improve","summary":"Fix navigation labels","next_prompt":"Label the menu button","evidence":[{"path":"index.html","observation":"Menu control has no label"}]}}"#
+        let payload = try JSONDecoder().decode(BuildPayload.self,from:Data(json.utf8))
+        XCTAssertEqual(payload.agentRole,"evaluator");XCTAssertEqual(payload.remainingSeconds,83.5)
+        XCTAssertEqual(payload.evaluation?.evidence.first?.path,"index.html");XCTAssertEqual(payload.pauseRequested,true)
+        let spec = BuildSpecification(root:"/project",goal:"Polish frontend",constraints:[],checks:[],maxTurns:6,maxSeconds:600,approved:true,timedImprovement:true,allowFeatureAdditions:false,focus:"ui")
+        let value = try XCTUnwrap(JSONSerialization.jsonObject(with:JSONEncoder().encode(spec)) as? [String:Any])
+        XCTAssertEqual(value["timed_improvement"] as? Bool,true);XCTAssertEqual(value["allow_feature_additions"] as? Bool,false)
+    }
 }

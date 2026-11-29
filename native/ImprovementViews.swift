@@ -1,0 +1,116 @@
+import AppKit
+import SwiftUI
+
+@MainActor struct ImprovementOptions: View {
+    @ObservedObject var session: BuildSession
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Toggle("Timed improvement session",isOn:$session.timedMode)
+            if session.timedMode {
+                Text("Builder makes one improvement. Evaluator checks it and chooses the next step. Stops early when finished or when it needs your decision.").font(.caption).foregroundStyle(.secondary)
+                Picker("Focus",selection:$session.focus) {
+                    Text("Design & usability").tag("ui")
+                    Text("Accessibility").tag("accessibility")
+                    Text("Reliability").tag("reliability")
+                    Text("Performance").tag("performance")
+                }
+                Stepper("Up to \(session.minutes) minutes",value:$session.minutes,in:1...30)
+                Toggle("Allow small feature additions within this goal",isOn:$session.allowFeatureAdditions).font(.caption)
+                Text("Original files stay untouched. Available UI-polish guidance is supplied to the builder. AI assessments still need your final review.").font(.caption).foregroundStyle(.secondary)
+                if !session.hasChecks { Text("No automated checks selected. The evaluator can review files, but results will remain unverified.").font(.caption).foregroundStyle(.orange) }
+            }
+        }.padding(.vertical,8)
+    }
+}
+
+@MainActor struct ImprovementProgress: View {
+    @ObservedObject var session: BuildSession
+    let job: BuildRecord
+    var remaining: String {
+        let seconds = max(0,Int(job.payload.remainingSeconds ?? Double(job.spec.maxSeconds)))
+        return String(format:"%d:%02d",seconds/60,seconds%60)
+    }
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            HStack {
+                Text("Improvement session").font(.headline)
+                Spacer()
+                Text(remaining+" remaining").font(.subheadline).monospacedDigit()
+            }
+            Text(session.active ? (job.payload.agentRole == "evaluator" ? "Evaluator · reviewing and planning" : "Builder · making one focused change") : "Session paused or finished").font(.subheadline)
+            if job.state == "failed" || job.payload.evaluation == nil { Text(job.payload.message).font(.caption).textSelection(.enabled) }
+            if let improvement = job.payload.currentImprovement,!improvement.isEmpty { Text(improvement).font(.body).textSelection(.enabled) }
+            if let evaluation = job.payload.evaluation {
+                DisclosureGroup("What was checked") {
+                    Text(evaluation.summary).font(.caption).textSelection(.enabled)
+                    ForEach(Array(evaluation.evidence.enumerated()),id:\.offset) { _,item in
+                        Text(item.path+": "+item.observation).font(.caption).textSelection(.enabled)
+                    }
+                    Text("Evaluator assessment · not independent visual proof").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if let guides = job.payload.guidance,!guides.isEmpty { Text("Guidance provided: "+guides.joined(separator:", ")).font(.caption).foregroundStyle(.secondary) }
+            HStack {
+                if session.active {
+                    Button("Pause") { session.pause() }.disabled(session.busy || job.state == "stopping")
+                    Button("Stop",role:.destructive) { session.stop() }.disabled(job.state == "stopping")
+                } else if job.state == "needs_input",job.payload.pauseRequested == true {
+                    Button("Continue with remaining time") { session.continueTimed() }.disabled(session.busy || (job.payload.remainingSeconds ?? 0)<1)
+                    Button("Stop",role:.destructive) { session.stop() }.disabled(session.busy)
+                }
+                if !session.active,let path = job.payload.worktree { Button("Open result folder") { NSWorkspace.shared.open(URL(fileURLWithPath:path)) } }
+                Text("Cycle \(job.payload.turn)/\(job.spec.maxTurns)").font(.caption).foregroundStyle(.secondary)
+            }
+        }.modifier(ResultCard())
+    }
+}
+
+@MainActor struct ChatProjectChooser: View {
+    @ObservedObject var session: BuildSession
+    @State private var reference = ""
+    @State private var preview: ChatProject?
+    @State private var approved = false
+    @State private var busy = false
+    @State private var error = ""
+    var body: some View {
+        VStack(alignment:.leading,spacing:14) {
+            Text("Choose a project from a Codex chat").font(.title2)
+            TextField("Paste a Codex chat link or ID",text:$reference).textFieldStyle(.roundedBorder).disabled(busy)
+            Button(busy ? "Checking…" : "Find project") { find() }.disabled(busy || reference.isEmpty)
+            if let preview {
+                Text(preview.title).font(.headline)
+                Text(preview.root).font(.caption).textSelection(.enabled)
+                if !preview.ready {
+                    Text(preview.notice).font(.caption).foregroundStyle(.secondary)
+                }
+                Button("Choose a different project folder…") { chooseFolder(preview) }
+                Text("Adds this exact folder to Prompt Aid’s project list and imports a saved chat excerpt. Timed agents use a separate worktree; this does not post to the original chat.").font(.caption).foregroundStyle(.secondary)
+                Toggle("I approve using this project folder and chat context",isOn:$approved)
+                Button("Use this project") { session.useChatProject(preview,reference:reference) }.buttonStyle(.borderedProminent).disabled(!approved || !preview.ready || session.busy)
+            }
+            if !session.status.isEmpty { Text(session.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+            if !error.isEmpty { Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled) }
+            Spacer()
+            Button("Cancel") { session.showChatProject = false }.keyboardShortcut(.cancelAction).disabled(session.busy)
+        }.padding(24).frame(width:560,height:430)
+        .onChange(of:reference) { _ in preview = nil;approved = false }
+    }
+    func find() {
+        busy = true;error = "";approved = false
+        let value = reference
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                guard let client = try ServiceClient.configured() else { throw ServiceError.message("Start the local service first.") }
+                let result: ChatProject = try await client.request("/projects/chat",method:"POST",body:["reference":value])
+                guard reference == value else { return };preview = result
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+    func chooseFolder(_ value: ChatProject) {
+        let panel = NSOpenPanel();panel.title = "Choose the Git project folder";panel.canChooseDirectories = true;panel.canChooseFiles = false;panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK,let url = panel.url else { return }
+        preview = ChatProject(title:value.title,root:url.path,ready:true,notice:"");approved = false
+        session.referenceOnlyChat = true
+    }
+}
