@@ -3,7 +3,7 @@ export type CommandCheck = {kind:'command'; label:string; argv:string[]; timeout
 export type FileCheck = {kind:'file_exists'|'file_contains'; label:string; path:string; text?:string; criterion_indices?:number[]};
 export type CreatorCheck = {kind:'creator_offer';label:string;path:string;rule:'budget'|'currency'|'deadline'|'source_evidence';argv?:[];criterion_indices:number[]};
 export type CompletionCheck = CommandCheck|FileCheck|CreatorCheck;
-export interface BuildSpecification {root:string;goal:string;constraints?:string[];acceptance_criteria?:string[];checks:CompletionCheck[];max_turns?:number;max_seconds?:number;approved:true;chat_context?:string}
+export interface BuildSpecification {root:string;goal:string;constraints?:string[];acceptance_criteria?:string[];checks:CompletionCheck[];max_turns?:number;max_seconds?:number;approved:true;chat_context?:string;timed_improvement?:boolean;allow_feature_additions?:boolean;focus?:'ui'|'accessibility'|'reliability'|'performance'}
 export interface CaseEvidence {case_id:string;passed:boolean;reason:string;expected:unknown;actual:unknown;source?:string}
 export interface CheckEvidence {label:string;passed:boolean;status?:string;details:string;cases?:CaseEvidence[]}
 export interface BuildRecord {id:string;root:string;state:string;spec:BuildSpecification;outcome?:{code:string;title:string;summary:string};payload:{turn:number;message:string;worktree:string|null;checks:CheckEvidence[];criteria?:{text:string;status:string;evidence:string;automated_status?:string}[]}}
@@ -67,6 +67,20 @@ export class PromptAidClient {
     return this.#request(`/regressions/${this.#id(id)}/retire`,'POST',{root,...approval});
   }
   stop(id:string):Promise<BuildRecord> {return this.#request(`/builds/${this.#id(id)}/stop`,'POST',{});}
+  pauseBuild(id:string):Promise<BuildRecord> {return this.#request(`/builds/${this.#id(id)}/pause`,'POST',{});}
+  resumeBuild(id:string,request:{answer:string;approved:true;max_seconds?:number}):Promise<BuildRecord> {
+    if(request.approved !== true)throw new Error('Explicit approval is required.');
+    return this.#request(`/builds/${this.#id(id)}/resume`,'POST',request);
+  }
+  createProject(root:string,approval:{approved:true}):Promise<{root:string;roots:string[]}> {
+    if(approval.approved !== true)throw new Error('Explicit approval is required.');
+    return this.#request('/projects/new','POST',{root,...approval});
+  }
+  openProject(root:string,approval:{approved:true}):Promise<{root:string;roots:string[]}> {
+    if(approval.approved !== true)throw new Error('Explicit approval is required.');
+    return this.#request('/projects/open','POST',{root,...approval});
+  }
+  projectFromChat(reference:string):Promise<{root:string;title:string;ready:boolean;notice:string}> {return this.#request('/projects/chat','POST',{reference});}
   recheck(id:string,approval:{approved:true;max_seconds?:number}):Promise<BuildRecord> {
     if(approval.approved !== true)throw new Error('Explicit approval is required.');
     return this.#request(`/builds/${this.#id(id)}/recheck`,'POST',approval);

@@ -33,6 +33,7 @@ struct ResultCard: ViewModifier {
                 ScrollView {
                     VStack(alignment:.leading,spacing:20) {
                         if let job = session.job {
+                            if job.spec.timedImprovement == true { ImprovementProgress(session:session,job:job) }
                             ResultSummaryView(session:session,job:job)
                             if !session.active {
                                 BuildComparisonView(session:session)
@@ -40,7 +41,7 @@ struct ResultCard: ViewModifier {
                                     CheckLearningView(session:session,job:job).id(job.id)
                                 }
                             }
-                            if job.state == "needs_input",job.payload.turn < job.spec.maxTurns {
+                            if job.state == "needs_input",job.payload.pauseRequested != true,job.payload.turn < job.spec.maxTurns {
                                 VStack(alignment:.leading,spacing:8) {
                                     Text("A quick question").font(.headline)
                                     Text(session.status).font(.body)

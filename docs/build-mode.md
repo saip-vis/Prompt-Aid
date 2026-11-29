@@ -367,3 +367,50 @@ request, project and preset target UUID. The native user choice can return:
 A blank destination returns the existing `run` action. Both use the same
 private temporary review and cleanup flow; basic review needs no optional model
 or local service. Tool-specific authorization rules still apply.
+
+## Timed improvement sessions
+
+Enable **Timed improvement session** in Build, choose a focus and a time ceiling
+(1–30 minutes), then review the goal, constraints and checks before starting.
+The session uses the signed-in Codex CLI. It does not require a separate API key.
+
+The controller runs baseline checks, asks a separate read-only evaluator/planner
+for one focused improvement, then starts the builder in an isolated Git worktree.
+After each change it runs the selected checks and asks the evaluator what to do
+next. Passing checks alone does not end the loop. It finishes early when useful
+in-scope work is complete, pauses for missing information or permission, and stops
+on the time ceiling, cycle cap or lack of progress. The evaluator is advisory;
+its file observations are not browser testing or proof that a UI looks good.
+
+The deadline covers setup, agents and checks. **Pause** interrupts the owned
+process; **Continue with remaining time** retains both the worktree and unused
+budget. **Stop** ends the session. Restarting the service never resumes execution
+automatically or resets the time budget. A maximum of 20 builder cycles provides
+an additional bound; the native default is six. No unrelated features are allowed.
+**Allow small feature additions within this goal** permits additions only inside
+the approved goal. Installed UI-polish guidance is supplied for design focus;
+the interface reports guidance provided rather than claiming every instruction
+was used. Agent calls add latency and token use: this mode is useful for iterative
+work, and a single direct request remains faster for a tiny edit.
+
+Original source files stay untouched. Open the retained **result folder** to inspect
+and run the changes. Existing projects must have a clean committed Git state.
+Checks are optional only for timed sessions, and sessions without checks remain
+unverified. Automated passes still require human confirmation of the requested
+behavior. Changes are never automatically merged, pushed or deployed.
+
+### Project selection
+
+The Project menu includes **Start a new project…** and **Paste a Codex chat…**.
+A new project creates a new folder, README, ignore rules and initial Git checkpoint;
+it never overwrites an existing folder. Approved projects persist in the private
+local SQLite registry across service restarts.
+
+Pasting a chat first previews its title and project folder without registering
+anything. You can choose a different Git root. Approving **Use this project** adds
+that exact folder and imports a bounded, editable history excerpt. Review the
+excerpt before starting. History is untrusted reference material; the current
+goal and constraints take priority. Timed agents work in a separate worktree and
+do not post into the original chat. The existing Review **Send to linked chat**
+route remains available for Codex-managed execution in that chat; its execution
+is separate from this controller's timer.

@@ -46,3 +46,13 @@ test('chat import is read only by default and requires explicit cross-project se
   assert.equal(JSON.parse(requests[0][1].body).reference_only,false);
   assert.equal(JSON.parse(requests[1][1].body).reference_only,true);
 });
+
+test('timed sessions and project additions preserve explicit approval',async()=>{
+  const requests=[];const client=new PromptAidClient('http://127.0.0.1:4318',token,{fetch:async(url,options)=>{requests.push([url,options]);return Response.json({root:'/new',roots:['/new']});}});
+  assert.throws(()=>client.createProject('/new',{approved:false}));
+  assert.throws(()=>client.openProject('/new',{approved:false}));
+  assert.throws(()=>client.resumeBuild('run-1',{answer:'Continue',approved:false}));
+  await client.createProject('/new',{approved:true});await client.pauseBuild('run-1');await client.resumeBuild('run-1',{answer:'Continue approved scope',approved:true,max_seconds:60});await client.projectFromChat('chat-id');
+  assert.equal(requests[0][0].pathname,'/projects/new');assert.equal(JSON.parse(requests[0][1].body).approved,true);
+  assert.equal(requests[1][0].pathname,'/builds/run-1/pause');assert.equal(requests[2][0].pathname,'/builds/run-1/resume');assert.equal(requests[3][0].pathname,'/projects/chat');
+});

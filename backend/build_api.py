@@ -34,14 +34,18 @@ class StartBuild(Input):
     goal:str=Field(min_length=1,max_length=12000)
     constraints:list[Text]=Field(default_factory=list,max_length=20)
     acceptance_criteria:list[Text]=Field(default_factory=list,max_length=12)
-    checks:list[Check]=Field(min_length=1,max_length=8)
-    max_turns:int=Field(default=3,ge=1,le=5)
+    checks:list[Check]=Field(default_factory=list,max_length=8)
+    max_turns:int=Field(default=3,ge=1,le=20)
     max_seconds:int=Field(default=600,ge=10,le=1800)
     approved:bool
     chat_context:str=Field(default='',max_length=12000)
+    timed_improvement:bool=False
+    allow_feature_additions:bool=False
+    focus:Literal['ui','accessibility','reliability','performance']='ui'
     @model_validator(mode='after')
     def approval(self):
         if self.approved is not True or not self.goal.strip():raise ValueError('Approve a nonempty goal before starting.')
+        if not self.timed_improvement and (not self.checks or self.max_turns>5):raise ValueError('Regular builds require checks and at most five attempts.')
         count=len(self.acceptance_criteria) or 1
         if any(index>=count for check in self.checks for index in check.criterion_indices):raise ValueError('Link checks to existing approved success criteria.')
         return self
@@ -92,7 +96,25 @@ class ChatImport(Input):
     reference:str=Field(min_length=1,max_length=2048)
     reference_only:bool=False
 
+class ProjectChoice(Input):
+    root:str=Field(min_length=1,max_length=4096)
+    approved:bool
+class ProjectChat(Input):
+    reference:str=Field(min_length=1,max_length=2048)
+
 def register(app,controller):
+    @app.post('/projects/new')
+    def new_project(body:ProjectChoice):
+        from backend.projects import create
+        return create(controller.store.workspace,body.root,body.approved)
+    @app.post('/projects/open')
+    def open_project(body:ProjectChoice):
+        from backend.projects import register
+        return register(controller.store.workspace,body.root,body.approved)
+    @app.post('/projects/chat')
+    def chat_project(body:ProjectChat):
+        from backend.projects import chat_preview
+        return chat_preview(controller.codex,body.reference)
     @app.post('/chats/import')
     def chat_import(body:ChatImport):
         from backend.chat_context import local_history,import_context,thread_id
@@ -142,6 +164,8 @@ def register(app,controller):
     def build(id:str):return controller.store.get(id)
     @app.post('/builds/{id}/resume')
     def resume(id:str,body:ResumeBuild):return controller.resume(id,body.answer,body.max_seconds)
+    @app.post('/builds/{id}/pause')
+    def pause(id:str):return controller.pause(id)
     @app.post('/builds/{id}/recheck')
     def recheck(id:str,body:RecheckBuild):return controller.recheck(id,body.max_seconds)
     @app.post('/builds/{id}/criteria/{index}/confirm')

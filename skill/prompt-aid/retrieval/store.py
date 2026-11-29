@@ -47,6 +47,7 @@ class Store:
             if version not in (0, 1):
                 raise ValueError('Unsupported database version; use a compatible Prompt Aid release.')
             db.executescript('''
+              CREATE TABLE IF NOT EXISTS explicit_roots(root TEXT PRIMARY KEY);
               CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, root TEXT UNIQUE, indexed_at TEXT);
               CREATE TABLE IF NOT EXISTS files(project TEXT, path TEXT, hash TEXT, PRIMARY KEY(project,path));
               CREATE TABLE IF NOT EXISTS chunks(project TEXT,path TEXT,start INTEGER,end INTEGER,text TEXT,hash TEXT,
@@ -55,6 +56,11 @@ class Store:
               CREATE TABLE IF NOT EXISTS feedback(id TEXT PRIMARY KEY,review_id TEXT,created_at TEXT,payload TEXT);
               PRAGMA user_version=1;
             ''')
+
+        with self.connect() as db:
+            for row in db.execute('SELECT root FROM explicit_roots'):
+                candidate=Path(row['root'])
+                if candidate.is_dir() and not candidate.is_symlink():self.roots.add(str(candidate.resolve()))
 
     @contextmanager
     def connect(self):

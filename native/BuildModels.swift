@@ -34,7 +34,8 @@ struct BuildSpecification: Codable {
     let maxTurns: Int; let maxSeconds: Int; let approved: Bool
     var acceptanceCriteria: [String]? = nil
     var chatContext: String? = nil
-    enum CodingKeys: String, CodingKey { case root,goal,constraints,checks,approved; case maxTurns = "max_turns", maxSeconds = "max_seconds", acceptanceCriteria = "acceptance_criteria", chatContext = "chat_context" }
+    var timedImprovement: Bool? = nil;var allowFeatureAdditions: Bool? = nil;var focus: String? = nil
+    enum CodingKeys: String, CodingKey { case root,goal,constraints,checks,approved; case maxTurns = "max_turns", maxSeconds = "max_seconds", acceptanceCriteria = "acceptance_criteria", chatContext = "chat_context", timedImprovement = "timed_improvement", allowFeatureAdditions = "allow_feature_additions",focus }
 }
 struct CheckOutcome: Decodable { let label: String; let passed: Bool; let details: String; var status: String?; var reason: String?
     var cases: [SourceCaseEvidence]?
@@ -59,9 +60,10 @@ struct EnvironmentMemory: Decodable { let updatedAt: String; let results: Result
 }
 struct BuildPayload: Decodable {
     let turn: Int; let message: String; let worktree: String?; let checks: [CheckOutcome]
+    var agentRole: String?;var currentImprovement: String?;var remainingSeconds: Double?;var evaluation: AgentEvaluation?;var pauseRequested: Bool?;var guidance: [String]?
     var checkAudit: CheckStrengthAudit?; var verificationPack: VerificationPack?
     var preflight: [RuntimeEvidence]?; var criteria: [CriterionEvidence]?; var workerSummary: String?; var checkStamp: String?
-    enum CodingKeys: String,CodingKey { case turn,message,worktree,checks,preflight,criteria;case checkAudit = "check_audit", verificationPack = "verification_pack";case workerSummary = "worker_summary", checkStamp = "check_stamp" }
+    enum CodingKeys: String,CodingKey { case turn,message,worktree,checks,preflight,criteria;case agentRole = "agent_role",currentImprovement = "current_improvement",remainingSeconds = "remaining_seconds",evaluation,pauseRequested = "pause_requested",guidance;case checkAudit = "check_audit", verificationPack = "verification_pack";case workerSummary = "worker_summary", checkStamp = "check_stamp" }
 }
 struct BuildRecord: Decodable, Identifiable {
     let id: String; let state: String; let spec: BuildSpecification; let payload: BuildPayload; var outcome: BuildOutcome?;var createdAt: String?
@@ -144,3 +146,11 @@ struct RegressionList: Decodable { let cases: [RegressionCase] }
 struct ChatContextImport: Decodable {
     let title: String;let context: String;let partial: Bool;let warnings: [String];let root: String
 }
+
+struct AgentEvaluation: Decodable {
+    let decision: String;let summary: String;let nextPrompt: String;let evidence: [Observation]
+    struct Observation: Decodable { let path: String;let observation: String }
+    enum CodingKeys: String,CodingKey { case decision,summary,evidence;case nextPrompt = "next_prompt" }
+}
+struct ProjectCreated: Decodable { let root: String;let roots: [String] }
+struct ChatProject: Decodable { let title: String;let root: String;let ready: Bool;let notice: String }

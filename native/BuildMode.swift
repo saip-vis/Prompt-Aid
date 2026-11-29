@@ -11,6 +11,7 @@ import SwiftUI
     @Published var comparisonBaselineID = "";@Published var replayIndex = 0
     @Published var checkKind = "command"; @Published var command = ""; @Published var filePath = ""; @Published var requiredText = ""
     @Published var answer = ""
+    @Published var timedMode = false;@Published var focus = "ui";@Published var allowFeatureAdditions = false;@Published var showChatProject = false
     @Published var maxTurns = 3; @Published var minutes = 10; @Published var approved = false
     @Published var job: BuildRecord?; @Published var history: [BuildRecord] = []; @Published var events: [BuildEvent] = []
     @Published var diff = ""; @Published var status = "Connecting to the local workspace…"; @Published var busy = false
@@ -23,7 +24,7 @@ import SwiftUI
     private var suggestionRequest = UUID()
     var active: Bool { guard let job else { return false }; return ["queued","preparing","preflight","working","checking","correcting","stopping"].contains(job.state) }
     var hasChecks: Bool { useSuggestedChecks ? suggestions.contains { selectedChecks.contains($0.id) } : (checkKind == "command" ? !command.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty : !filePath.isEmpty && (checkKind != "file_contains" || !requiredText.isEmpty)) }
-    var canStart: Bool { approved && chatContext.unicodeScalars.count <= 12000 && !busy && !importingChat && job == nil && !loadingChecks && projectReady && hasChecks && workerAvailable && !root.isEmpty && !goal.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+    var canStart: Bool { approved && chatContext.unicodeScalars.count <= 12000 && !busy && !importingChat && job == nil && !loadingChecks && projectReady && (hasChecks || timedMode) && workerAvailable && !root.isEmpty && !goal.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
     func connect() async {
         do {
             client = try ServiceClient.configured()
@@ -37,6 +38,8 @@ import SwiftUI
         } catch { status = error.localizedDescription }
     }
     func changeProject(_ value: String) {
+        if value == "__new__" { createProject();return }
+        if value == "__chat__" { showChatProject = true;return }
         if value == demo?.spec?.root { loadDemo();return }
         clearChat();root = value; approved = false; useSuggestedChecks = true
         Task { await findChecks() }
@@ -46,6 +49,7 @@ import SwiftUI
         rememberCurrentRun()
         clearChat()
         poll?.cancel();job = nil;events = [];diff = "";comparison = nil;verificationNotes = [:]
+        timedMode = false
         root = spec.root;goal = spec.goal;constraints = spec.constraints.joined(separator:"\n")
         successCriteria = (spec.acceptanceCriteria ?? []).joined(separator:"\n");showCriteria = true
         maxTurns = spec.maxTurns;minutes = max(1,spec.maxSeconds/60);useSuggestedChecks = true;approved = false;advanced = false
@@ -60,6 +64,45 @@ import SwiftUI
         status = "Update the goal and choose checks for a new build."
         Task { await findChecks() }
     }
+    func createProject() {
+        guard !active,!busy else { return }
+        let panel = NSSavePanel();panel.title = "Start a new project";panel.prompt = "Create project";panel.nameFieldStringValue = "NewProject";panel.canCreateDirectories = true
+        panel.message = "Creates a new folder with an initial Git checkpoint. Existing folders are never overwritten."
+        guard panel.runModal() == .OK,let url = panel.url else { return }
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                guard let client else { return }
+                let result: ProjectCreated = try await client.request("/projects/new",method:"POST",body:["root":url.path,"approved":true])
+                roots = result.roots;root = result.root;clearChat();useSuggestedChecks = true;timedMode = true;maxTurns = 6
+                await findChecks();advanced = false
+                status = "New project ready. Describe what you want to build and choose a time budget."
+            } catch { status = error.localizedDescription;readinessMessage = status }
+        }
+    }
+    func useChatProject(_ project: ChatProject,reference: String) {
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                guard let client else { return }
+                let result: ProjectCreated = try await client.request("/projects/open",method:"POST",body:["root":project.root,"approved":true])
+                let asReference = referenceOnlyChat
+                roots = result.roots;root = result.root;clearChat();referenceOnlyChat = asReference;useSuggestedChecks = true;chatReference = reference;timedMode = true;maxTurns = 6
+                await findChecks();importChat();showChatProject = false
+                status = "Selected “"+project.title+"”. Timed agents work in a separate worktree; the original chat stays unchanged."
+            } catch { status = error.localizedDescription }
+        }
+    }
+    func pause() {
+        guard let client,let id = job?.id,active,job?.spec.timedImprovement == true else { return }
+        Task { @MainActor in
+            do { let value: BuildRecord = try await client.request("/builds/"+id+"/pause",method:"POST",body:[:]);guard job?.id == id else { return };job = value }
+            catch { status = error.localizedDescription }
+        }
+    }
+    func continueTimed() { answer = "Continue the approved timed improvement session within the remaining budget.";resume() }
     func clearChat() { referenceOnlyChat = false;chatReference = "";chatContext = "";chatNotice = "";approved = false }
     func importChat() {
         guard let client,!importingChat,job == nil else { return }
@@ -96,7 +139,7 @@ import SwiftUI
                 let checks = memory.results.preflight?.contains(where:{ $0.status == "blocked" }) == true ? memory.results.preflight ?? [] : memory.results.checks ?? memory.results.preflight ?? []
                 projectMemory = checks.map { $0.label+": "+($0.status == "blocked" ? "couldn’t run last time" : $0.status == "passed" || $0.status == "ready" ? "worked last time" : "needs attention") }.joined(separator:"\n")
             }
-            if suggestions.isEmpty { advanced = true }
+            if suggestions.isEmpty { advanced = !timedMode }
         } catch {
             guard root == project,suggestionRequest == request else { return }
             checkNotice = "Couldn’t detect checks: "+error.localizedDescription
@@ -116,7 +159,7 @@ import SwiftUI
                     let argv = checkKind == "command" ? try commandArguments(command) : []
                     checks = [CompletionCheck(kind:checkKind,label:checkKind == "command" ? "Custom check" : "Required file",argv:argv,path:checkKind == "command" ? nil : filePath,text:checkKind == "file_contains" ? requiredText : nil)]
                 }
-                let spec = BuildSpecification(root:root,goal:goal,constraints:constraints.split(separator:"\n").map(String.init),checks:checks,maxTurns:maxTurns,maxSeconds:minutes*60,approved:true,acceptanceCriteria:successCriteria.split(separator:"\n").map(String.init),chatContext:chatContext.isEmpty ? nil : chatContext)
+                let spec = BuildSpecification(root:root,goal:goal,constraints:constraints.split(separator:"\n").map(String.init),checks:checks,maxTurns:maxTurns,maxSeconds:minutes*60,approved:true,acceptanceCriteria:successCriteria.split(separator:"\n").map(String.init),chatContext:chatContext.isEmpty ? nil : chatContext,timedImprovement:timedMode,allowFeatureAdditions:allowFeatureAdditions,focus:focus)
                 let object = try JSONSerialization.jsonObject(with:JSONEncoder().encode(spec)) as! [String:Any]
                 let created: BuildRecord = try await client.request("/builds",method:"POST",body:object)
                 select(created); approved = false
@@ -128,6 +171,7 @@ import SwiftUI
         comparison = nil;comparisonBaselineID = "";replayIndex = 0
         poll?.cancel();root = record.spec.root;goal = record.spec.goal;constraints = record.spec.constraints.joined(separator:"\n")
         maxTurns = record.spec.maxTurns;minutes = max(1,record.spec.maxSeconds/60);approved = false;successCriteria = (record.spec.acceptanceCriteria ?? []).joined(separator:"\n");verificationNotes = [:]
+        timedMode = record.spec.timedImprovement ?? false;focus = record.spec.focus ?? "ui";allowFeatureAdditions = record.spec.allowFeatureAdditions ?? false
         showCriteria = !successCriteria.isEmpty
         if let check = record.spec.checks.first { checkKind = check.kind;command = displayCommand(check.argv);filePath = check.path ?? "";requiredText = check.text ?? "" }
         useSuggestedChecks = false
@@ -162,7 +206,7 @@ import SwiftUI
         job = value; events.append(contentsOf:updates.events); if events.count>200 { events.removeFirst(events.count-200) };status = value.payload.message
     }
     func stop() {
-        guard let client,let id = job?.id,active else { return }
+        guard let client,let id = job?.id,(active || job?.payload.pauseRequested == true) else { return }
         Task { @MainActor in
             do { let value: BuildRecord = try await client.request("/builds/"+id+"/stop",method:"POST",body:[:]);guard job?.id == id else { return };job = value;status = value.payload.message }
             catch { status = error.localizedDescription }
@@ -234,6 +278,10 @@ import SwiftUI
 
             }
         }.padding(20).frame(minWidth:800,minHeight:650).task { await session.connect() }
+        .sheet(isPresented:$session.showChatProject) { ChatProjectChooser(session:session) }
+        .onChange(of:session.timedMode) { value in session.approved = false;session.maxTurns = value ? 6 : 3 }
+        .onChange(of:session.focus) { _ in session.approved = false }
+        .onChange(of:session.allowFeatureAdditions) { _ in session.approved = false }
         .onChange(of:session.chatReference) { _ in session.approved = false }
         .onChange(of:session.referenceOnlyChat) { _ in session.approved = false }
         .onChange(of:session.chatContext) { _ in session.approved = false }
@@ -258,6 +306,7 @@ VStack(alignment:.leading,spacing:10) {
                         projectSection
                         goalSection
                         ChatContextSection(session:session)
+                        ImprovementOptions(session:session)
                         checksSection
                         advancedSection
                     }.padding(8)
@@ -268,7 +317,7 @@ VStack(alignment:.leading,spacing:10) {
                     Button("Refresh project checks") { Task { await session.findChecks() } }.disabled(session.loadingChecks)
                     Text(session.useSuggestedChecks ? "Checks: "+session.suggestions.filter { session.selectedChecks.contains($0.id) }.map(\.title).joined(separator:", ") : "Check: Custom check").font(.caption).foregroundStyle(.secondary)
                     Toggle("I approve this goal, criteria and checks",isOn:$session.approved)
-                    Button("Start building") { session.start() }.buttonStyle(.borderedProminent).disabled(!session.canStart)
+                    Button(session.timedMode ? "Start improvement session" : "Start building") { session.start() }.buttonStyle(.borderedProminent).disabled(!session.canStart)
                     Text("Review changes before applying them. Your original files stay untouched.").font(.caption).foregroundStyle(.secondary)
                 }.padding(.horizontal,8)
                 }.disabled(session.job != nil || session.busy).frame(minWidth:340,idealWidth:410)
@@ -277,6 +326,9 @@ VStack(alignment:.leading,spacing:10) {
                         Text("Project").font(.headline)
                         Picker("Project",selection:Binding(get:{ session.root },set:{ session.changeProject($0) })) {
                             ForEach(session.roots,id:\.self) { Text(URL(fileURLWithPath:$0).lastPathComponent).tag($0) }
+                            Divider()
+                            Text("Start a new project…").tag("__new__")
+                            Text("Paste a Codex chat…").tag("__chat__")
                         }.labelsHidden()
                         Text(session.root).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
     }
@@ -333,7 +385,7 @@ VStack(alignment:.leading,spacing:10) {
                                         if session.checkKind == "file_contains" { TextField("Required text",text:$session.requiredText) }
                                     }
                                 }
-                                Stepper("Up to \(session.maxTurns) attempts",value:$session.maxTurns,in:1...5)
+                                Stepper("Up to \(session.maxTurns) attempts",value:$session.maxTurns,in:1...(session.timedMode ? 20 : 5))
                                 Stepper("\(session.minutes)-minute limit",value:$session.minutes,in:1...30)
                             }.padding(.top,5)
                         }

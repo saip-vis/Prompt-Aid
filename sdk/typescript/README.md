@@ -36,3 +36,11 @@ starting a model or sending to the original chat. Cross-project import defaults
 off; use `{referenceOnly: true}` only after an explicit user choice. Show and
 allow edits to the returned text before passing it as `chat_context` in an
 approved build specification. See [chat import scope](../../docs/build-mode.md#import-context-from-a-codex-chat).
+
+Timed sessions use `startBuild({...spec, timed_improvement:true, focus:'reliability',
+allow_feature_additions:false, max_seconds:300, max_turns:6, approved:true})`.
+Use `pauseBuild(id)`, `resumeBuild(id,{answer:'Continue the approved work.',approved:true})`
+and `stop(id)`. Resume cannot increase the original timed budget. `createProject`
+and `openProject` require explicit approval; `projectFromChat` only previews chat
+metadata. Import its history separately with `importChat` and review that excerpt.
+Timed work runs in a separate worktree, not in the referenced desktop chat.

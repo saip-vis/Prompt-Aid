@@ -18,8 +18,8 @@ def compare(job,baseline_job=None):
         if not prior:raise ValueError('The selected baseline has no recorded evidence.')
         baseline=prior[-1];mode='cross_run'
         same=bool(job['payload'].get('base_commit')) and job['payload'].get('base_commit')==baseline_job['payload'].get('base_commit')
-        for key in ['goal','checks','acceptance_criteria','max_turns','max_seconds','chat_context']:
-            same=same and job['spec'].get(key,'' if key=='chat_context' else None)==baseline_job['spec'].get(key,'' if key=='chat_context' else None)
+        for key in ['goal','checks','acceptance_criteria','max_turns','max_seconds','chat_context','timed_improvement','focus','allow_feature_additions']:
+            same=same and job['spec'].get(key,{'chat_context':'','timed_improvement':False,'focus':'ui','allow_feature_additions':False}.get(key))==baseline_job['spec'].get(key,{'chat_context':'','timed_improvement':False,'focus':'ui','allow_feature_additions':False}.get(key))
         same=same and job['payload'].get('verification_pack',{}).get('sha256')==baseline_job['payload'].get('verification_pack',{}).get('sha256')
         notes.append('Cross-run results are observational. Worker model/settings are not pinned, so this is not a controlled model-quality comparison.')
         if not same:notes.append('Starting code, checks, goal, chat context or budgets differ. Do not attribute the difference to Prompt Aid.')

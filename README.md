@@ -145,3 +145,9 @@ For an existing conversation, include its Codex link when invoking the skill or
 paste it into the review's **Send to** field. **Send to linked chat** dispatches
 the approved text through Codex's own chat tools, retaining that chat's full
 context and workspace. [Linked-chat controls](docs/build-mode.md#send-an-approved-request-to-an-existing-codex-chat).
+
+Build now supports **timed improvement sessions**: a read-only evaluator/planner
+chooses one task, a builder changes an isolated worktree, and real checks inform
+the next cycle. Pause, resume with the remaining budget, or stop; final human
+review remains required. The Project menu can create a new Git project or select
+one from a Codex chat. See [workflow and limits](docs/build-mode.md#timed-improvement-sessions).
