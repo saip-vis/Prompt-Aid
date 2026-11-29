@@ -140,3 +140,8 @@ cases; old runs remain unchanged. See [scope and controls](docs/build-mode.md#ch
 Build mode can also import an editable, bounded **Codex chat context** snapshot
 from a chat link or UUID. Imports are read-only; users review the excerpt before
 starting. [Chat import controls and limitations](docs/build-mode.md#import-context-from-a-codex-chat).
+
+For an existing conversation, include its Codex link when invoking the skill or
+paste it into the review's **Send to** field. **Send to linked chat** dispatches
+the approved text through Codex's own chat tools, retaining that chat's full
+context and workspace. [Linked-chat controls](docs/build-mode.md#send-an-approved-request-to-an-existing-codex-chat).

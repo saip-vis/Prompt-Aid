@@ -59,6 +59,14 @@ class FastPathTests(unittest.TestCase):
         self.assertEqual(file.stat().st_mode & 0o777,0o600)
         with self.assertRaises(ValueError):launcher.publish(file,final)
 
+    def test_publish_cannot_redirect_an_approved_linked_destination(self):
+        target='00000000-0000-4000-8000-000000000001'
+        file=Path(self.tmp.name)/'linked.json';initial={'original':'Improve UI','improved':'','pending':True,'targetThreadID':target}
+        file.write_text(json.dumps(initial));file.chmod(0o600)
+        final={**initial,'improved':'Improve the existing UI.'}
+        with self.assertRaises(ValueError):launcher.publish(file,{**final,'targetThreadID':'00000000-0000-4000-8000-000000000002'})
+        launcher.publish(file,final);self.assertEqual(json.loads(file.read_text())['targetThreadID'],target)
+
     def test_launcher_closes_and_cleans_up_after_cancel(self):
         seen=[]
         def fake_run(command,**kwargs):
