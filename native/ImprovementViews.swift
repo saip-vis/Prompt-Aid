@@ -21,7 +21,7 @@ import SwiftUI
                 Stepper("Up to \(session.minutes) minutes",value:$session.minutes,in:1...30)
                 Toggle("Allow small feature additions within this goal",isOn:$session.allowFeatureAdditions).font(.caption)
                 Text("Original files stay untouched. Available UI-polish guidance is supplied to the builder. AI assessments still need your final review.").font(.caption).foregroundStyle(.secondary)
-                if !session.hasChecks { Text("No automated checks selected. The evaluator can review files, but results will remain unverified.").font(.caption).foregroundStyle(.orange) }
+                if !session.hasChecks { Text("No automated checks selected. The evaluator can review files, but results will remain unverified.").font(.caption).foregroundStyle(PromptAidTheme.tangerine) }
             }
         }.padding(.vertical,8)
     }
@@ -113,7 +113,7 @@ import SwiftUI
                 Button("Choose a different project folder…") { chooseFolder(preview) }
                 Text("Adds this exact folder to Prompt Aid’s project list and imports a saved chat excerpt. Timed agents use a separate worktree; this does not post to the original chat.").font(.caption).foregroundStyle(.secondary)
                 Toggle("I approve using this project folder and chat context",isOn:$approved)
-                Button("Use this project") { session.useChatProject(preview,reference:reference) }.buttonStyle(.borderedProminent).disabled(!approved || !preview.ready || session.busy)
+                Button("Use this project") { session.useChatProject(preview,reference:reference) }.buttonStyle(.borderedProminent).foregroundStyle(PromptAidTheme.canvas).disabled(!approved || !preview.ready || session.busy)
             }
             if !session.status.isEmpty { Text(session.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
             if !error.isEmpty { Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled) }
@@ -159,15 +159,15 @@ import SwiftUI
             }
             if session.continuingLatest,let version = session.latestVersion {
                 Text("Continue from "+version.label).font(.caption)
-                if ["failed","blocked_setup","stopped","needs_input"].contains(version.state) { Text("Partial saved result · review before continuing").font(.caption).foregroundStyle(.orange) }
+                if ["failed","blocked_setup","stopped","needs_input"].contains(version.state) { Text("Partial saved result · review before continuing").font(.caption).foregroundStyle(PromptAidTheme.tangerine) }
                 Text(version.goal).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 Text("Keeps earlier improvements. New edits in your original project folder are not included.").font(.caption).foregroundStyle(.secondary)
                 Button("Open starting files") { NSWorkspace.shared.open(URL(fileURLWithPath:version.path)) }
             } else if session.useLatestResult && session.versionUnavailable {
-                Text(session.versionNotice).font(.caption).foregroundStyle(.orange)
+                Text(session.versionNotice).font(.caption).foregroundStyle(PromptAidTheme.tangerine)
             } else {
                 Text("Starts from the files currently in your project folder.").font(.caption).foregroundStyle(.secondary)
-                if session.latestVersion != nil { Text("Earlier Prompt Aid improvements will not be included.").font(.caption).foregroundStyle(.orange) }
+                if session.latestVersion != nil { Text("Earlier Prompt Aid improvements will not be included.").font(.caption).foregroundStyle(PromptAidTheme.tangerine) }
             }
             }
         }.padding(.vertical,6)

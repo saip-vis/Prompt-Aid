@@ -224,17 +224,17 @@ final class ReviewSession: ObservableObject {
 @MainActor
 struct ReviewView: View {
     @ObservedObject var session: ReviewSession
-    let deep = Color(red: 0.07, green: 0.11, blue: 0.08)
-    let panel = Color(red: 0.12, green: 0.17, blue: 0.13)
-    let soft = Color(red: 0.77, green: 0.83, blue: 0.75)
-    let accent = Color(red: 0.76, green: 0.88, blue: 0.70)
+    let deep = PromptAidTheme.canvas
+    let panel = PromptAidTheme.surface
+    let soft = PromptAidTheme.muted
+    let accent = PromptAidTheme.purple
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("P").font(.system(size: 19, weight: .medium, design: .serif))
                     .foregroundStyle(deep).frame(width: 28, height: 28)
-                    .background(accent, in: RoundedRectangle(cornerRadius: 9))
+                    .background(PromptAidTheme.gold, in: RoundedRectangle(cornerRadius: 9))
                 Text("Prompt Aid").font(.system(size: 15, weight: .semibold))
                 Spacer()
                 Text("REVIEW BEFORE RUNNING").font(.system(size: 10, weight: .semibold)).tracking(0.8).foregroundStyle(soft)
@@ -338,12 +338,13 @@ struct ReviewView: View {
                 Button(session.destinationReference.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? "Run with Codex →" : "Send to linked chat →") { session.finish("run") }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
-                    .tint(accent)
+                    .tint(PromptAidTheme.gold).foregroundStyle(deep)
                     .disabled(!session.destinationValid || session.review.isPreparing || session.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session.draft.count > 16000)
             }.controlSize(.large)
         }
         .padding(15)
-        .foregroundStyle(Color.white.opacity(0.94))
+        .preferredColorScheme(.dark).tint(accent).accentColor(accent)
+        .foregroundStyle(PromptAidTheme.text)
         .background(deep)
         .frame(minWidth: 560, minHeight: 400)
     }
@@ -420,6 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let initialSize = minimumPreview ? NSSize(width: 560, height: 400) : NSSize(width: 900, height: 740)
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: initialSize), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "Prompt Aid"
+        window.appearance = NSAppearance(named:.darkAqua);window.backgroundColor = PromptAidTheme.window
         window.contentViewController = NSHostingController(rootView: view)
         window.minSize = NSSize(width: 560, height: 400)
         window.setContentSize(initialSize)
