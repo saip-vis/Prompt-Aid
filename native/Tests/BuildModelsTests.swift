@@ -88,4 +88,14 @@ final class BuildModelsTests: XCTestCase {
         XCTAssertEqual(record.resultsTitle,"Failed before coding started");XCTAssertTrue(record.resultsMessage.contains("No coding agent ran"))
     }
 
+    func testTimeAndCycleLimitsHaveSpecificSavedWorkMessages() throws {
+        let json = #"{"id":"limit","state":"budget_exhausted","spec":{"root":"/project","goal":"Improve","constraints":[],"checks":[],"max_turns":6,"max_seconds":1200,"approved":true},"payload":{"turn":6,"message":"Turn budget reached.","worktree":"/result","checks":[],"remaining_seconds":526}}"#
+        let cycle = try JSONDecoder().decode(BuildRecord.self,from:Data(json.utf8))
+        XCTAssertEqual(cycle.resultsTitle,"Cycle limit reached");XCTAssertTrue(cycle.resultsMessage.contains("6 of 6 cycles"))
+        XCTAssertFalse(cycle.resultsTitle.contains("attention"));XCTAssertTrue(cycle.resultsMessage.contains("changes are saved"))
+        let timed = json.replacingOccurrences(of:"Turn budget reached.",with:"Time budget exhausted.")
+        let clock = try JSONDecoder().decode(BuildRecord.self,from:Data(timed.utf8))
+        XCTAssertEqual(clock.resultsTitle,"Time limit reached");XCTAssertTrue(clock.resultsMessage.contains("20-minute time limit"))
+    }
+
 }

@@ -53,3 +53,10 @@ class CheckpointTests(BuildFixture):
         nested=self.root/'actual-project';nested.mkdir();subprocess.run(['git','init','-q',str(nested)],check=True)
         state=readiness(self.root);self.assertFalse(state['checkpoint_available']);self.assertIn('actual-project',state['readiness_message'])
         with self.assertRaisesRegex(ValueError,'Choose the specific project'):create(self.root,self.directory/'checkpoint','nested-parent')
+
+    def test_saved_limit_reason_distinguishes_cycle_cap_and_clock_deadline(self):
+        from backend.build_evidence import outcome,limit_reason
+        cycle={'state':'budget_exhausted','spec':{'max_turns':6},'payload':{'turn':6,'remaining_seconds':526,'message':'Turn budget reached.','checks':[]}}
+        self.assertEqual(limit_reason(cycle),'cycle_limit');self.assertEqual(outcome(cycle)['title'],'Cycle limit reached')
+        clock={**cycle,'payload':{**cycle['payload'],'message':'Time budget exhausted.','remaining_seconds':0,'stop_reason':'time_limit'}}
+        self.assertEqual(limit_reason(clock),'time_limit');self.assertEqual(outcome(clock)['title'],'Time limit reached')

@@ -60,6 +60,7 @@ class ImprovementTests(BuildFixture):
         result=self.store.get(job['id']);self.assertEqual(result['state'],'budget_exhausted')
         self.assertEqual(calls,['evaluator','builder']);self.assertEqual(result['payload']['checks'],[])
         self.assertEqual(result['payload']['remaining_seconds'],0)
+        self.assertEqual(result['payload']['stop_reason'],'time_limit')
     def test_pause_resume_retains_only_remaining_time_and_same_worktree(self):
         entered=threading.Event()
         def worker(prompt,root,turn,stop):

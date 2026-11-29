@@ -46,6 +46,17 @@ def check_status(code, output):
     return 'failed', 'The check ran and did not pass.'
 
 
+def limit_reason(job):
+    payload=job['payload'];explicit=payload.get('stop_reason')
+    if explicit in {'time_limit','cycle_limit'}:return explicit
+    message=payload.get('message','').lower()
+    if 'time budget' in message:return 'time_limit'
+    if 'turn budget' in message or 'cycle limit' in message:return 'cycle_limit'
+    spec=job.get('spec',{})
+    if payload.get('turn',0)>=spec.get('max_turns',999) and payload.get('remaining_seconds',0)>0:return 'cycle_limit'
+    return 'time_limit'
+
+
 def outcome(job):
     state, payload = job['state'], job['payload']
     checks = payload.get('checks', [])
@@ -58,6 +69,10 @@ def outcome(job):
     if state == 'blocked_setup' or blocked:
         return {'code': 'blocked_setup', 'title': 'Blocked by setup',
                 'summary': 'Verification could not run. This is an environment issue, not a failing feature test.'}
+    if state == 'budget_exhausted':
+        reason=limit_reason(job)
+        return {'code':'needs_review','title':'Cycle limit reached' if reason=='cycle_limit' else 'Time limit reached',
+                'summary':('The session reached its cycle limit.' if reason=='cycle_limit' else 'The session reached its time limit.')+' Execution stopped. Changes are saved for review.'}
     if state == 'verified':
         stamp=payload.get('check_stamp')
         if not stamp or stamp!=worktree_stamp(payload.get('worktree')):

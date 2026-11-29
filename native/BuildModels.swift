@@ -63,22 +63,29 @@ struct EnvironmentMemory: Decodable { let updatedAt: String; let results: Result
 }
 struct BuildPayload: Decodable {
     let turn: Int; let message: String; let worktree: String?; let checks: [CheckOutcome]
+    var stopReason: String?
     var designBrief: DesignBrief?
     var agentRole: String?;var currentImprovement: String?;var remainingSeconds: Double?;var evaluation: AgentEvaluation?;var pauseRequested: Bool?;var guidance: [String]?
     var checkAudit: CheckStrengthAudit?; var verificationPack: VerificationPack?
     var preflight: [RuntimeEvidence]?; var criteria: [CriterionEvidence]?; var workerSummary: String?; var checkStamp: String?
-    enum CodingKeys: String,CodingKey { case turn,message,worktree,checks,preflight,criteria;case designBrief = "design_brief";case agentRole = "agent_role",currentImprovement = "current_improvement",remainingSeconds = "remaining_seconds",evaluation,pauseRequested = "pause_requested",guidance;case checkAudit = "check_audit", verificationPack = "verification_pack";case workerSummary = "worker_summary", checkStamp = "check_stamp" }
+    enum CodingKeys: String,CodingKey { case turn,message,worktree,checks,preflight,criteria;case stopReason = "stop_reason";case designBrief = "design_brief";case agentRole = "agent_role",currentImprovement = "current_improvement",remainingSeconds = "remaining_seconds",evaluation,pauseRequested = "pause_requested",guidance;case checkAudit = "check_audit", verificationPack = "verification_pack";case workerSummary = "worker_summary", checkStamp = "check_stamp" }
 }
 struct BuildRecord: Decodable, Identifiable {
     let id: String; let state: String; let spec: BuildSpecification; let payload: BuildPayload; var outcome: BuildOutcome?;var createdAt: String?
     enum CodingKeys: String,CodingKey { case id,state,spec,payload,outcome;case createdAt = "created_at" }
     var running: Bool { ["queued","preparing","preflight","working","checking","correcting","stopping"].contains(state) }
+    var limitTitle: String {
+        if payload.stopReason == "time_limit" { return "Time limit reached" }
+        if payload.stopReason == "cycle_limit" { return "Cycle limit reached" }
+        if payload.message.lowercased().contains("time budget") { return "Time limit reached" }
+        return payload.message.lowercased().contains("turn budget") || payload.turn >= spec.maxTurns && (payload.remainingSeconds ?? 0)>0 ? "Cycle limit reached" : "Time limit reached"
+    }
     var sessionStatus: String {
         switch state {
         case "failed": return payload.turn == 0 ? "Failed before coding started" : "Failed · not running"
         case "blocked_setup": return "Blocked by setup · not running"
         case "stopped": return "Stopped"
-        case "budget_exhausted": return "Session limit reached · not running"
+        case "budget_exhausted": return limitTitle+" · not running"
         case "needs_input": return payload.pauseRequested == true ? "Paused" : "Waiting for your input"
         case "needs_review": return "Finished · ready for your review"
         case "verified": return "Review complete"
@@ -92,6 +99,7 @@ struct BuildRecord: Decodable, Identifiable {
         }
     }
     var resultsTitle: String {
+        if state == "budget_exhausted" { return limitTitle }
         if state == "failed" { return sessionStatus }
         switch outcome?.code {
         case "verified": return "Review complete"
@@ -102,6 +110,7 @@ struct BuildRecord: Decodable, Identifiable {
         }
     }
     var resultsMessage: String {
+        if state == "budget_exhausted" { return (limitTitle == "Cycle limit reached" ? "Stopped after \(payload.turn) of \(spec.maxTurns) cycles." : "Stopped at the \(spec.maxSeconds/60)-minute time limit.")+" Your changes are saved. Review the result before applying it." }
         if state == "verified",outcome?.code != "verified" { return "Files changed after review. Run the checks again before confirming them." }
         if outcome?.code == "verified" { return "Checks passed and you confirmed the requested behavior. Changes are ready to inspect." }
         if outcome?.code == "blocked_setup" { return "Your work is saved. Fix the setup, then run the checks again." }

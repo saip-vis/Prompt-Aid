@@ -477,3 +477,8 @@ A folder containing separate nested Git projects is not a valid checkpoint targe
 Use **Project → Choose project folder…** to select the actual repository. Failed
 sessions show **Not running**, their failure reason and **Edit & retry**, and do
 not display a frozen remaining-time clock.
+
+Time and cycle ceilings are reported separately as **Time limit reached** or
+**Cycle limit reached**, with confirmation that retained changes are saved for
+review. Reaching a limit is not displayed as a conflict or generic failure.
+A proposed next step after a limit is explicitly marked **not started**.

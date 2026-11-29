@@ -60,8 +60,12 @@ import SwiftUI
                     }
                 }
             }
+            if job.state == "budget_exhausted" { Text(job.resultsMessage).font(.body).textSelection(.enabled) }
             if job.state == "failed" || job.payload.evaluation == nil { Text(job.payload.message).font(.caption).textSelection(.enabled) }
-            if let improvement = job.payload.currentImprovement,!improvement.isEmpty { Text(improvement).font(.body).textSelection(.enabled) }
+            if let improvement = job.payload.currentImprovement,!improvement.isEmpty {
+                if job.state == "budget_exhausted" { DisclosureGroup("Suggested next step · not started") { Text(improvement).font(.caption).textSelection(.enabled) } }
+                else { Text(improvement).font(.body).textSelection(.enabled) }
+            }
             if let evaluation = job.payload.evaluation {
                 DisclosureGroup("What was checked") {
                     Text(evaluation.summary).font(.caption).textSelection(.enabled)

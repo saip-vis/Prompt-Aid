@@ -8,7 +8,7 @@ from datetime import datetime,timezone
 import hashlib,json,os,selectors,shutil,signal,sqlite3,subprocess,threading,time,tempfile,fcntl,sys
 from pathlib import Path
 from uuid import uuid4
-from backend.build_evidence import check_status,outcome,worktree_stamp
+from backend.build_evidence import check_status,outcome,worktree_stamp,limit_reason
 from backend.build_runtime import runtime_reads,runtime_probe
 
 TERMINAL={'checks_passed','stopped','failed','needs_input','budget_exhausted','blocked_setup','needs_review','verified'}
@@ -74,6 +74,7 @@ class BuildStore:
         result={**dict(row),'spec':json.loads(row['spec']),'payload':json.loads(row['payload'])}
         if result['state'] in ACTIVE and result['payload'].get('deadline_epoch'):
             result['payload']['remaining_seconds']=max(0,result['payload']['deadline_epoch']-time.time())
+        if result['state']=='budget_exhausted':result['payload']['stop_reason']=limit_reason(result)
         result['outcome']=outcome(result)
         return result
     def remember_environment(self,root,phase,results):
@@ -260,7 +261,7 @@ class BuildController:
                 if stop.is_set():raise InterruptedError('Stopped.')
                 state='blocked_setup' if any(c['status']=='blocked' for c in checks) else 'needs_review'
                 self.store.update(id,state,checks=checks,check_stamp=stamp,message='Checks could not run. Review setup details.' if state=='blocked_setup' else 'Checks passed; confirm the requested behavior.' if all(c['passed'] for c in checks) and stamp else 'Work changed during checks or could not be fully snapshotted. Review it and recheck.' if all(c['passed'] for c in checks) else 'Some checks failed. Work is retained for review.')
-        except InterruptedError as exc:self.store.update(id,'stopped' if stop.is_set() else 'budget_exhausted',message=str(exc))
+        except InterruptedError as exc:self.store.update(id,'stopped' if stop.is_set() else 'budget_exhausted',message=str(exc),stop_reason='user_stop' if stop.is_set() else 'time_limit',agent_role='idle')
         except Exception as exc:self.store.update(id,'blocked_setup',message='Recheck could not run: '+str(exc)[:1500])
     def stop(self,id,pause=False):
         with self.lock:
@@ -575,10 +576,10 @@ class BuildController:
                 if fingerprint in seen:
                     self.store.update(id,'needs_input',message='The same result and check failure repeated. Stopped for your review.');return
                 seen.add(fingerprint);self.store.event(id,'correction',{'evidence':json.loads(correction)})
-            self.store.update(id,'budget_exhausted',message='Turn budget reached. Work is retained for review.')
+            self.store.update(id,'budget_exhausted',message='Cycle limit reached. Execution stopped; changes are saved for review.',stop_reason='cycle_limit',agent_role='idle')
         except InterruptedError as exc:
             paused=self.store.get(id)['payload'].get('pause_requested',False)
-            self.store.update(id,'needs_input' if paused else 'stopped' if stop.is_set() else 'budget_exhausted',message='Session paused. Continue uses only the remaining time budget.' if paused else str(exc),remaining_seconds=max(0,deadline-time.monotonic()),agent_role='idle')
+            self.store.update(id,'needs_input' if paused else 'stopped' if stop.is_set() else 'budget_exhausted',message='Session paused. Continue uses only the remaining time budget.' if paused else str(exc),remaining_seconds=max(0,deadline-time.monotonic()),agent_role='idle',stop_reason='paused' if paused else 'user_stop' if stop.is_set() else 'time_limit')
         except Exception as exc:self.store.update(id,'failed',message=str(exc)[:2000]);self.store.event(id,'failure',{'message':str(exc)[:2000]})
         finally:
             self.store.update(id,remaining_seconds=max(0,deadline-time.monotonic()),deadline_epoch=None)
