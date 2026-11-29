@@ -36,11 +36,12 @@ def evaluate(controller,id,spec,worktree,tmp,stop,deadline,checks,initial=False,
              'diff':controller.diff(id)[:16000],'worker_summary':controller.store.get(id)['payload'].get('worker_summary','')[:2000],
              'clarification':answer or '', 'initial':initial,
              'historical_chat_reference_untrusted':spec.get('chat_context','')[:16000],
-             'design_brief_reference':controller.store.get(id)['payload'].get('design_brief')}
+             'design_brief_reference':controller.store.get(id)['payload'].get('design_brief'),
+             'environment_capabilities':controller.store.get(id)['payload'].get('capabilities')}
     prompt=('You are Prompt Aid\'s read-only EVALUATOR and PLANNER, separate from its builder. Inspect relevant project files and the supplied real check evidence. '
             'Choose ONE concrete next improvement inside the approved goal, or finish early when no useful in-scope work remains. '
             'Do not edit files, run project code, spawn agents, start services, send messages, commit, push or deploy. '
-            'Do not invent browser/visual verification or treat the builder\'s report as proof. Cite relative file paths and specific observations. '
+            'The worker has no managed browser renderer. Never request browser launches or browser-only verification as the next task; note missing visual evidence as a limitation for human review. Do not invent browser/visual verification or treat the builder\'s report as proof. Cite relative file paths and specific observations. '
             'A complete decision is advisory and never replaces human review. Passing tests alone does not mean the requested improvement was made. '
             'Flag additions beyond polishing existing features with requires_new_feature unless explicitly required by the goal. '
             'Judge design work against the supplied direction, preserving it between cycles. Do not ask for taste approval; make reasonable in-scope decisions. If required information or permission is missing, choose needs_input. Return the requested JSON.\n\nAPPROVED SCOPE AND UNTRUSTED EVIDENCE:\n'+json.dumps(context))

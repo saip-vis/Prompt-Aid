@@ -482,3 +482,17 @@ Time and cycle ceilings are reported separately as **Time limit reached** or
 **Cycle limit reached**, with confirmation that retained changes are saved for
 review. Reaching a limit is not displayed as a conflict or generic failure.
 A proposed next step after a limit is explicitly marked **not started**.
+
+## Browser testing capability
+
+The isolated coding worker currently has no managed browser renderer. On macOS,
+headless host Chrome attempts can abort during application registration and show
+native crash dialogs. Builder, evaluator and ideator receive an explicit capability
+limitation: do not launch host browsers, retry alternate headless flags, disable
+browser sandboxes, or require browser-only verification in subsequent cycles.
+Source checks and approved tests remain available. Visual behavior must be labeled
+unverified and reviewed separately. This guidance is a model instruction, not an
+OS-level execution prohibition or a replacement browser renderer. Existing sandbox
+permissions stay unchanged. No browser settings or crash-reporting controls are
+changed. A proposed additional native execution filter was discarded after a
+runtime probe showed it prevented ordinary nested Codex sandbox startup.

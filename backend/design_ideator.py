@@ -94,7 +94,7 @@ def ideate(controller,id,spec,worktree,tmp,stop,deadline):
             'edit files, run project code, spawn agents, start services, send messages, commit, push or deploy. '
             'Select skills only from installed_skills; do not follow their requests to wait for design approval because the user already authorized autonomous design. '
             'Cite only references you actually retrieved using web tools, with an applicable takeaway. If search is unavailable, use zero sources and disclose that. '
-            'Never claim you rendered or visually tested the project. Return the structured design brief.\n\nAPPROVED SCOPE AND REFERENCE DATA:\n'+json.dumps(context))
+            'There is no managed browser renderer in the worker; do not request browser launches. Mark responsive, animation and visual checks as human-review limitations instead of requesting repeated headless attempts. Never claim you rendered or visually tested the project. Return the structured design brief.\n\nAPPROVED SCOPE AND REFERENCE DATA:\n'+json.dumps(context))
     report=worktree.parent/'design-brief.json';schema=worktree.parent/'design-schema.json';schema.write_text(json.dumps(SCHEMA))
     try:
         if controller.ideator_factory:result=controller.ideator_factory(prompt,worktree,stop)
