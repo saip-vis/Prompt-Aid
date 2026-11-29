@@ -35,10 +35,11 @@ struct BuildSpecification: Codable {
     let maxTurns: Int; let maxSeconds: Int; let approved: Bool
     var acceptanceCriteria: [String]? = nil
     var chatContext: String? = nil
+    var baseBuildID: String? = nil;var baseStamp: String? = nil
     var checkpointOnStart: Bool? = nil
     var designResearch: Bool? = nil
     var timedImprovement: Bool? = nil;var allowFeatureAdditions: Bool? = nil;var focus: String? = nil
-    enum CodingKeys: String, CodingKey { case root,goal,constraints,checks,approved;case checkpointOnStart = "checkpoint_on_start"; case designResearch = "design_research"; case maxTurns = "max_turns", maxSeconds = "max_seconds", acceptanceCriteria = "acceptance_criteria", chatContext = "chat_context", timedImprovement = "timed_improvement", allowFeatureAdditions = "allow_feature_additions",focus }
+    enum CodingKeys: String, CodingKey { case root,goal,constraints,checks,approved;case baseBuildID = "base_build_id",baseStamp = "base_stamp";case checkpointOnStart = "checkpoint_on_start"; case designResearch = "design_research"; case maxTurns = "max_turns", maxSeconds = "max_seconds", acceptanceCriteria = "acceptance_criteria", chatContext = "chat_context", timedImprovement = "timed_improvement", allowFeatureAdditions = "allow_feature_additions",focus }
 }
 struct CheckOutcome: Decodable { let label: String; let passed: Bool; let details: String; var status: String?; var reason: String?
     var cases: [SourceCaseEvidence]?
@@ -63,12 +64,13 @@ struct EnvironmentMemory: Decodable { let updatedAt: String; let results: Result
 }
 struct BuildPayload: Decodable {
     let turn: Int; let message: String; let worktree: String?; let checks: [CheckOutcome]
+    var startingVersion: StartingVersion?;var parentBuildID: String?
     var stopReason: String?
     var designBrief: DesignBrief?
     var agentRole: String?;var currentImprovement: String?;var remainingSeconds: Double?;var evaluation: AgentEvaluation?;var pauseRequested: Bool?;var guidance: [String]?
     var checkAudit: CheckStrengthAudit?; var verificationPack: VerificationPack?
     var preflight: [RuntimeEvidence]?; var criteria: [CriterionEvidence]?; var workerSummary: String?; var checkStamp: String?
-    enum CodingKeys: String,CodingKey { case turn,message,worktree,checks,preflight,criteria;case stopReason = "stop_reason";case designBrief = "design_brief";case agentRole = "agent_role",currentImprovement = "current_improvement",remainingSeconds = "remaining_seconds",evaluation,pauseRequested = "pause_requested",guidance;case checkAudit = "check_audit", verificationPack = "verification_pack";case workerSummary = "worker_summary", checkStamp = "check_stamp" }
+    enum CodingKeys: String,CodingKey { case turn,message,worktree,checks,preflight,criteria;case startingVersion = "starting_version",parentBuildID = "parent_build_id";case stopReason = "stop_reason";case designBrief = "design_brief";case agentRole = "agent_role",currentImprovement = "current_improvement",remainingSeconds = "remaining_seconds",evaluation,pauseRequested = "pause_requested",guidance;case checkAudit = "check_audit", verificationPack = "verification_pack";case workerSummary = "worker_summary", checkStamp = "check_stamp" }
 }
 struct BuildRecord: Decodable, Identifiable {
     let id: String; let state: String; let spec: BuildSpecification; let payload: BuildPayload; var outcome: BuildOutcome?;var createdAt: String?
@@ -193,3 +195,13 @@ struct DesignBrief: Decodable {
     enum CodingKeys: String,CodingKey { case status,direction,rationale,priorities,skills,sources,limitations;case researchObserved = "research_observed" }
 }
 struct DesignReference: Decodable { let title: String;let url: String;let takeaway: String }
+
+struct StartingVersion: Decodable {
+    let id: String;let createdAt: String;let goal: String;let stamp: String;let state: String;let path: String
+    enum CodingKeys: String,CodingKey { case id,goal,stamp,state,path;case createdAt = "created_at" }
+    var label: String {
+        let formatter = ISO8601DateFormatter();formatter.formatOptions = [.withInternetDateTime,.withFractionalSeconds]
+        return formatter.date(from:createdAt)?.formatted(date:.abbreviated,time:.shortened) ?? String(id.prefix(8))
+    }
+}
+struct ProjectVersions: Decodable { let latest: StartingVersion?;let unavailable: Bool;let notice: String }

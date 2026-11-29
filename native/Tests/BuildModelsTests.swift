@@ -98,4 +98,13 @@ final class BuildModelsTests: XCTestCase {
         XCTAssertEqual(clock.resultsTitle,"Time limit reached");XCTAssertTrue(clock.resultsMessage.contains("20-minute time limit"))
     }
 
+    func testStartingVersionMetadataAndFingerprintRoundTrip() throws {
+        let json = #"{"latest":{"id":"parent","created_at":"2026-11-29T02:03:35.485151+00:00","goal":"Keep earlier UI improvements","stamp":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","state":"budget_exhausted","path":"/saved/result"},"unavailable":false,"notice":""}"#
+        let versions = try JSONDecoder().decode(ProjectVersions.self,from:Data(json.utf8))
+        XCTAssertEqual(versions.latest?.id,"parent");XCTAssertFalse(versions.unavailable)
+        let spec = BuildSpecification(root:"/project",goal:"Continue",constraints:[],checks:[],maxTurns:6,maxSeconds:600,approved:true,baseBuildID:versions.latest?.id,baseStamp:versions.latest?.stamp,timedImprovement:true)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with:JSONEncoder().encode(spec)) as? [String:Any])
+        XCTAssertEqual(object["base_build_id"] as? String,"parent");XCTAssertEqual(object["base_stamp"] as? String,versions.latest?.stamp)
+    }
+
 }

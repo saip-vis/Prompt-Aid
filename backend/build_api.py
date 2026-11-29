@@ -39,6 +39,8 @@ class StartBuild(Input):
     max_seconds:int=Field(default=600,ge=10,le=1800)
     approved:bool
     chat_context:str=Field(default='',max_length=12000)
+    base_build_id:str|None=Field(default=None,pattern=r'^[a-zA-Z0-9-]{1,80}$')
+    base_stamp:str|None=Field(default=None,pattern=r'^[a-f0-9]{64}$')
     checkpoint_on_start:bool=False
     design_research:bool=True
     timed_improvement:bool=False
@@ -48,6 +50,8 @@ class StartBuild(Input):
     def approval(self):
         if self.approved is not True or not self.goal.strip():raise ValueError('Approve a nonempty goal before starting.')
         if not self.timed_improvement and (not self.checks or self.max_turns>5):raise ValueError('Regular builds require checks and at most five attempts.')
+        if bool(self.base_build_id)!=bool(self.base_stamp):raise ValueError('Select a saved result and its current fingerprint together.')
+        if self.base_build_id and self.checkpoint_on_start:raise ValueError('Choose saved result or project files, not both.')
         count=len(self.acceptance_criteria) or 1
         if any(index>=count for check in self.checks for index in check.criterion_indices):raise ValueError('Link checks to existing approved success criteria.')
         return self
@@ -145,14 +149,23 @@ def register(app,controller):
         from backend.creator_checks import demo_root,demo_spec
         root=demo_root(controller.store.workspace.roots)
         return {'spec':demo_spec(root) if root else None,'synthetic':True,'description':'Fictional creator inbox with deliberately flawed starting code. No messages are sent.'}
+    @app.get('/projects/versions')
+    def project_versions(root:str):
+        from backend.project_versions import latest
+        return latest(controller.store,root)
     @app.get('/builds/suggestions')
-    def suggestions(root:str):
+    def suggestions(root:str,base_build_id:str|None=None,base_stamp:str|None=None):
         from backend.check_suggestions import suggest_checks
         from backend.builds import git
         root=controller.store.workspace.root(root)
-        result=suggest_checks(root)
+        target=root
+        if base_build_id:
+            from backend.project_versions import resolve
+            if not base_stamp:raise ValueError('Refresh the starting version before choosing checks.')
+            _,target,_=resolve(controller.store,root,base_build_id,base_stamp)
+        result=suggest_checks(target)
         from backend.checkpoints import readiness
-        return {'root':root,**result,'environment_memory':controller.store.environment(root),**readiness(root)}
+        return {'root':root,**result,'environment_memory':controller.store.environment(root),**(readiness(target) if not base_build_id else {'ready':True,'checkpoint_available':False,'readiness_message':'Continuing your saved result. New edits in the original project folder are not included.'})}
     @app.get('/builds')
     def builds():return {'builds':controller.store.list()}
     @app.post('/builds')

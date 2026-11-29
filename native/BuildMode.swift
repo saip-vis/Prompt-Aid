@@ -2,7 +2,11 @@ import AppKit
 import SwiftUI
 
 @MainActor final class BuildSession: ObservableObject {
-    @Published var roots: [String] = []; @Published var root = ""
+    @Published var roots: [String] = []
+    @Published var root = UserDefaults.standard.string(forKey:"PromptAid.selectedProject") ?? "" { didSet { UserDefaults.standard.set(root,forKey:"PromptAid.selectedProject");if oldValue != root { latestVersion = nil;versionUnavailable = false;useLatestResult = true;versionLoaded = false } } }
+    @Published var versionLoaded = false
+    @Published var useLatestResult = true;@Published var latestVersion: StartingVersion?;@Published var versionUnavailable = false;@Published var versionNotice = ""
+    var continuingLatest: Bool { useLatestResult && latestVersion != nil }
     @Published var referenceOnlyChat = false; @Published var chatReference = ""; @Published var chatContext = ""; @Published var chatNotice = ""; @Published var importingChat = false
     @Published var goal = ""; @Published var constraints = ""
     @Published var successCriteria = ""; @Published var showCriteria = false
@@ -26,7 +30,7 @@ import SwiftUI
     private var suggestionRequest = UUID()
     var active: Bool { guard let job else { return false }; return ["queued","preparing","preflight","working","checking","correcting","stopping"].contains(job.state) }
     var hasChecks: Bool { useSuggestedChecks ? suggestions.contains { selectedChecks.contains($0.id) } : (checkKind == "command" ? !command.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty : !filePath.isEmpty && (checkKind != "file_contains" || !requiredText.isEmpty)) }
-    var canStart: Bool { approved && chatContext.unicodeScalars.count <= 12000 && !busy && !importingChat && job == nil && !loadingChecks && (projectReady || checkpointAvailable) && (hasChecks || timedMode) && workerAvailable && !root.isEmpty && !goal.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+    var canStart: Bool { approved && chatContext.unicodeScalars.count <= 12000 && !busy && !importingChat && job == nil && !loadingChecks && versionLoaded && !(useLatestResult && versionUnavailable) && (continuingLatest || projectReady || checkpointAvailable) && (hasChecks || timedMode) && workerAvailable && !root.isEmpty && !goal.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
     func connect() async {
         do {
             client = try ServiceClient.configured()
@@ -44,7 +48,7 @@ import SwiftUI
         if value == "__new__" { createProject();return }
         if value == "__chat__" { showChatProject = true;return }
         if value == demo?.spec?.root { loadDemo();return }
-        clearChat();root = value; approved = false; useSuggestedChecks = true
+        clearChat();root = value;latestVersion = nil;versionUnavailable = false;useLatestResult = true; approved = false; useSuggestedChecks = true
         Task { await findChecks() }
     }
     func loadDemo() {
@@ -64,7 +68,8 @@ import SwiftUI
         rememberCurrentRun()
         poll?.cancel();job = nil;events = [];diff = "";answer = "";verificationNotes = [:];comparison = nil
         useSuggestedChecks = true;approved = false;advanced = false
-        status = "Update the goal and choose checks for a new build."
+        useLatestResult = true
+        status = "Continue the latest saved result, or choose project files to start fresh."
         Task { await findChecks() }
     }
     func openProject() {
@@ -140,20 +145,32 @@ import SwiftUI
             }
         }
     }
-    func findChecks() async {
+    func chooseLatestResult(_ value: Bool) {
+        useLatestResult = value;approved = false
+        Task { await findChecks(refreshVersions:false) }
+    }
+    func findChecks(refreshVersions: Bool = true) async {
         guard let client,!root.isEmpty else { return }
         let project = root; let request = UUID(); suggestionRequest = request
-        approved = false; loadingChecks = true; projectReady = false;checkpointAvailable = false
+        approved = false;versionLoaded = false; loadingChecks = true; projectReady = false;checkpointAvailable = false
         suggestions = []; selectedChecks = []; checkNotice = "";projectMemory = ""; readinessMessage = "Checking your project…"
         do {
             var query = URLComponents(); query.queryItems = [URLQueryItem(name:"root",value:project)]
+            if refreshVersions {
+                let versions: ProjectVersions = try await client.request("/projects/versions?"+(query.percentEncodedQuery ?? ""))
+                guard root == project,suggestionRequest == request else { return }
+                latestVersion = versions.latest;versionUnavailable = versions.unavailable;versionNotice = versions.notice
+            }
+            if continuingLatest,let version = latestVersion {
+                query.queryItems?.append(contentsOf:[URLQueryItem(name:"base_build_id",value:version.id),URLQueryItem(name:"base_stamp",value:version.stamp)])
+            }
             let result: CheckSuggestions = try await client.request("/builds/suggestions?"+(query.percentEncodedQuery ?? ""))
             guard root == project,suggestionRequest == request else { return }
             suggestions = result.suggestions
             // Start with one relevant suite; the user can add other project suites.
             let preferred = result.suggestions.first { $0.id == "python-tests" } ?? result.suggestions.first
             selectedChecks = Set(result.suggestions.contains { $0.check.kind == "creator_offer" } ? result.suggestions.map(\.id) : preferred.map { [$0.id] } ?? [])
-            checkNotice = result.notices.joined(separator:"\n");projectReady = result.ready;checkpointAvailable = result.checkpointAvailable ?? false;readinessMessage = result.readinessMessage
+            checkNotice = result.notices.joined(separator:"\n");projectReady = result.ready;checkpointAvailable = result.checkpointAvailable ?? false;versionLoaded = true;readinessMessage = result.readinessMessage
             if let memory = result.environmentMemory {
                 let checks = memory.results.preflight?.contains(where:{ $0.status == "blocked" }) == true ? memory.results.preflight ?? [] : memory.results.checks ?? memory.results.preflight ?? []
                 projectMemory = checks.map { $0.label+": "+($0.status == "blocked" ? "couldn’t run last time" : $0.status == "passed" || $0.status == "ready" ? "worked last time" : "needs attention") }.joined(separator:"\n")
@@ -178,7 +195,7 @@ import SwiftUI
                     let argv = checkKind == "command" ? try commandArguments(command) : []
                     checks = [CompletionCheck(kind:checkKind,label:checkKind == "command" ? "Custom check" : "Required file",argv:argv,path:checkKind == "command" ? nil : filePath,text:checkKind == "file_contains" ? requiredText : nil)]
                 }
-                let spec = BuildSpecification(root:root,goal:goal,constraints:constraints.split(separator:"\n").map(String.init),checks:checks,maxTurns:maxTurns,maxSeconds:minutes*60,approved:true,acceptanceCriteria:successCriteria.split(separator:"\n").map(String.init),chatContext:chatContext.isEmpty ? nil : chatContext,checkpointOnStart:checkpointAvailable,designResearch:designResearch,timedImprovement:timedMode,allowFeatureAdditions:allowFeatureAdditions,focus:focus)
+                let spec = BuildSpecification(root:root,goal:goal,constraints:constraints.split(separator:"\n").map(String.init),checks:checks,maxTurns:maxTurns,maxSeconds:minutes*60,approved:true,acceptanceCriteria:successCriteria.split(separator:"\n").map(String.init),chatContext:chatContext.isEmpty ? nil : chatContext,baseBuildID:continuingLatest ? latestVersion?.id : nil,baseStamp:continuingLatest ? latestVersion?.stamp : nil,checkpointOnStart:continuingLatest ? false : checkpointAvailable,designResearch:designResearch,timedImprovement:timedMode,allowFeatureAdditions:allowFeatureAdditions,focus:focus)
                 let object = try JSONSerialization.jsonObject(with:JSONEncoder().encode(spec)) as! [String:Any]
                 let created: BuildRecord = try await client.request("/builds",method:"POST",body:object)
                 select(created); approved = false
@@ -335,10 +352,10 @@ VStack(alignment:.leading,spacing:10) {
                 Divider()
                 VStack(alignment:.leading,spacing:8) {
                     Text(session.readinessMessage).font(.caption).foregroundStyle(session.projectReady ? Color.secondary : Color.orange)
-                    Button("Refresh project checks") { Task { await session.findChecks() } }.disabled(session.loadingChecks)
+                    Button("Refresh starting version & checks") { Task { await session.findChecks() } }.disabled(session.loadingChecks)
                     Text(session.useSuggestedChecks ? "Checks: "+session.suggestions.filter { session.selectedChecks.contains($0.id) }.map(\.title).joined(separator:", ") : "Check: Custom check").font(.caption).foregroundStyle(.secondary)
                     Toggle("I approve this goal, criteria and checks",isOn:$session.approved)
-                    Button(session.checkpointAvailable ? "Create checkpoint & start" : session.timedMode ? "Start improvement session" : "Start building") { session.start() }.buttonStyle(.borderedProminent).disabled(!session.canStart)
+                    Button(session.continuingLatest ? "Continue from latest result" : session.checkpointAvailable ? "Create checkpoint & start" : session.timedMode ? "Start improvement session" : "Start building") { session.start() }.buttonStyle(.borderedProminent).disabled(!session.canStart)
                     Text("Review changes before applying them. Your original files stay untouched.").font(.caption).foregroundStyle(.secondary)
                 }.padding(.horizontal,8)
                 }.disabled(session.job != nil || session.busy).frame(minWidth:340,idealWidth:410)
@@ -353,6 +370,7 @@ VStack(alignment:.leading,spacing:10) {
                             Text("Paste a Codex chat…").tag("__chat__")
                         }.labelsHidden()
                         Text(session.root).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        StartingVersionPicker(session:session)
     }
 
     @ViewBuilder var goalSection: some View {

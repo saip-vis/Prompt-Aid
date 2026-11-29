@@ -141,3 +141,50 @@ import SwiftUI
         session.referenceOnlyChat = true
     }
 }
+
+@MainActor struct StartingVersionPicker: View {
+    @ObservedObject var session: BuildSession
+    var body: some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text("Starting version").font(.subheadline).bold()
+            if let job = session.job {
+                if let parent = job.payload.startingVersion { Text("Saved result from "+parent.label).font(.caption) }
+                else { Text(job.spec.baseBuildID == nil ? "Project files at session start" : "Saved result selected for this session").font(.caption) }
+            } else {
+            if session.latestVersion != nil || session.versionUnavailable {
+                Picker("Starting version",selection:Binding(get:{ session.useLatestResult },set:{ session.chooseLatestResult($0) })) {
+                    Text("Latest saved result").tag(true)
+                    Text("Project files · start fresh").tag(false)
+                }.labelsHidden()
+            }
+            if session.continuingLatest,let version = session.latestVersion {
+                Text("Continue from "+version.label).font(.caption)
+                if ["failed","blocked_setup","stopped","needs_input"].contains(version.state) { Text("Partial saved result · review before continuing").font(.caption).foregroundStyle(.orange) }
+                Text(version.goal).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text("Keeps earlier improvements. New edits in your original project folder are not included.").font(.caption).foregroundStyle(.secondary)
+                Button("Open starting files") { NSWorkspace.shared.open(URL(fileURLWithPath:version.path)) }
+            } else if session.useLatestResult && session.versionUnavailable {
+                Text(session.versionNotice).font(.caption).foregroundStyle(.orange)
+            } else {
+                Text("Starts from the files currently in your project folder.").font(.caption).foregroundStyle(.secondary)
+                if session.latestVersion != nil { Text("Earlier Prompt Aid improvements will not be included.").font(.caption).foregroundStyle(.orange) }
+            }
+            }
+        }.padding(.vertical,6)
+    }
+}
+
+struct ResultVersionInfo: View {
+    let job: BuildRecord
+    var body: some View {
+        VStack(alignment:.leading,spacing:6) {
+            Text("Saved version").font(.headline)
+            if let parent = job.payload.startingVersion { Text("Continued from "+parent.label).font(.caption) }
+            else { Text(job.spec.baseBuildID == nil ? "Started from project files" : "Continuing a saved result").font(.caption) }
+            if let path = job.payload.worktree {
+                Text("Result folder: "+path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                Text("Your original project folder has not been updated.").font(.caption).foregroundStyle(.secondary)
+            }
+        }.modifier(ResultCard())
+    }
+}

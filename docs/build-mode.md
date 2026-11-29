@@ -496,3 +496,38 @@ OS-level execution prohibition or a replacement browser renderer. Existing sandb
 permissions stay unchanged. No browser settings or crash-reporting controls are
 changed. A proposed additional native execution filter was discarded after a
 runtime probe showed it prevented ordinary nested Codex sandbox startup.
+
+
+## Project versions and cumulative sessions
+
+The build form now shows **Starting version**. When this exact project has a saved
+result, **Latest saved result** is selected by default. **Continue from latest
+result** snapshots that result into a new isolated worktree, including all earlier
+improvements. Each session records its parent result and starting fingerprint.
+Previous results and original project files stay untouched. A time/cycle-limited
+result can be continued in a new session with a newly approved goal and budget;
+its previous verification is never inherited as a pass.
+
+Select **Project files · start fresh** explicitly to begin from the current files
+in the original project folder. The form warns that saved Prompt Aid improvements
+are excluded in this mode. Conversely, continuing a saved result excludes newer
+external edits in the original project. Refreshing updates the candidate and
+checks, and clears approval. If the latest result is missing or cannot be safely
+snapshotted, the app blocks continuation and does not silently choose an older
+result or reset to project files. Checks are discovered from the chosen starting
+files, rather than the original checkout. The selected project is remembered
+between app launches.
+
+Each results screen identifies **Started from project files** or **Continued
+from [saved result]** and displays its result folder. **New session** defaults to
+the latest available result. These saved versions are not automatically copied
+into the original checkout, merged into a Git branch, pushed, or deployed. Opening
+the original project still shows its own files; **Open result folder** opens the
+actual generated version. This change addresses continuity and visibility; review
+and publishing remain separate explicit actions.
+
+API integrations use `/projects/versions?root=…` to select a saved result, then send
+its `id` and `stamp` as `base_build_id` and `base_stamp` in an approved start request.
+A stale fingerprint, active parent, other project's result or arbitrary directory
+is rejected. Legacy requests without a base continue to mean project files; the
+native app always makes the chosen basis explicit.
