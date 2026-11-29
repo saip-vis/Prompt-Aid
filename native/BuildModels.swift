@@ -18,8 +18,9 @@ struct SuggestedCheck: Decodable, Identifiable {
 }
 struct CheckSuggestions: Decodable {
     let root: String; let suggestions: [SuggestedCheck]; let notices: [String]; let ready: Bool; let readinessMessage: String
+    var checkpointAvailable: Bool?
     var environmentMemory: EnvironmentMemory?
-    enum CodingKeys: String, CodingKey { case root,suggestions,notices,ready; case readinessMessage = "readiness_message", environmentMemory = "environment_memory" }
+    enum CodingKeys: String, CodingKey { case root,suggestions,notices,ready;case checkpointAvailable = "checkpoint_available"; case readinessMessage = "readiness_message", environmentMemory = "environment_memory" }
 }
 
 // Display an argv faithfully; custom checks can round-trip quoted/empty arguments.
@@ -34,9 +35,10 @@ struct BuildSpecification: Codable {
     let maxTurns: Int; let maxSeconds: Int; let approved: Bool
     var acceptanceCriteria: [String]? = nil
     var chatContext: String? = nil
+    var checkpointOnStart: Bool? = nil
     var designResearch: Bool? = nil
     var timedImprovement: Bool? = nil;var allowFeatureAdditions: Bool? = nil;var focus: String? = nil
-    enum CodingKeys: String, CodingKey { case root,goal,constraints,checks,approved; case designResearch = "design_research"; case maxTurns = "max_turns", maxSeconds = "max_seconds", acceptanceCriteria = "acceptance_criteria", chatContext = "chat_context", timedImprovement = "timed_improvement", allowFeatureAdditions = "allow_feature_additions",focus }
+    enum CodingKeys: String, CodingKey { case root,goal,constraints,checks,approved;case checkpointOnStart = "checkpoint_on_start"; case designResearch = "design_research"; case maxTurns = "max_turns", maxSeconds = "max_seconds", acceptanceCriteria = "acceptance_criteria", chatContext = "chat_context", timedImprovement = "timed_improvement", allowFeatureAdditions = "allow_feature_additions",focus }
 }
 struct CheckOutcome: Decodable { let label: String; let passed: Bool; let details: String; var status: String?; var reason: String?
     var cases: [SourceCaseEvidence]?

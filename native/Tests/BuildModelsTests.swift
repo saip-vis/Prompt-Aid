@@ -72,4 +72,13 @@ final class BuildModelsTests: XCTestCase {
         XCTAssertEqual(payload.designBrief?.researchObserved,true)
     }
 
+    func testCheckpointReadinessKeepsStartAvailableForUnsavedWork() throws {
+        let json = #"{"root":"/project","suggestions":[],"notices":[],"ready":false,"checkpoint_available":true,"readiness_message":"Save a local checkpoint and start"}"#
+        let result = try JSONDecoder().decode(CheckSuggestions.self,from:Data(json.utf8))
+        XCTAssertFalse(result.ready);XCTAssertEqual(result.checkpointAvailable,true)
+        let spec = BuildSpecification(root:"/project",goal:"Polish",constraints:[],checks:[],maxTurns:1,maxSeconds:60,approved:true,checkpointOnStart:true,timedImprovement:true)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with:JSONEncoder().encode(spec)) as? [String:Any])
+        XCTAssertEqual(object["checkpoint_on_start"] as? Bool,true)
+    }
+
 }

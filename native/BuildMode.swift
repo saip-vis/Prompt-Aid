@@ -19,13 +19,14 @@ import SwiftUI
     @Published var workerAvailable = false
     @Published var suggestions: [SuggestedCheck] = []; @Published var selectedChecks: Set<String> = []
     @Published var useSuggestedChecks = true; @Published var loadingChecks = false
+    @Published var checkpointAvailable = false
     @Published var checkNotice = ""; @Published var readinessMessage = ""; @Published var projectReady = false
     @Published var advanced = false; @Published var showConstraints = false
     private var client: ServiceClient?; private var poll: Task<Void,Never>?
     private var suggestionRequest = UUID()
     var active: Bool { guard let job else { return false }; return ["queued","preparing","preflight","working","checking","correcting","stopping"].contains(job.state) }
     var hasChecks: Bool { useSuggestedChecks ? suggestions.contains { selectedChecks.contains($0.id) } : (checkKind == "command" ? !command.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty : !filePath.isEmpty && (checkKind != "file_contains" || !requiredText.isEmpty)) }
-    var canStart: Bool { approved && chatContext.unicodeScalars.count <= 12000 && !busy && !importingChat && job == nil && !loadingChecks && projectReady && (hasChecks || timedMode) && workerAvailable && !root.isEmpty && !goal.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+    var canStart: Bool { approved && chatContext.unicodeScalars.count <= 12000 && !busy && !importingChat && job == nil && !loadingChecks && (projectReady || checkpointAvailable) && (hasChecks || timedMode) && workerAvailable && !root.isEmpty && !goal.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
     func connect() async {
         do {
             client = try ServiceClient.configured()
@@ -125,7 +126,7 @@ import SwiftUI
     func findChecks() async {
         guard let client,!root.isEmpty else { return }
         let project = root; let request = UUID(); suggestionRequest = request
-        approved = false; loadingChecks = true; projectReady = false
+        approved = false; loadingChecks = true; projectReady = false;checkpointAvailable = false
         suggestions = []; selectedChecks = []; checkNotice = "";projectMemory = ""; readinessMessage = "Checking your project…"
         do {
             var query = URLComponents(); query.queryItems = [URLQueryItem(name:"root",value:project)]
@@ -135,7 +136,7 @@ import SwiftUI
             // Start with one relevant suite; the user can add other project suites.
             let preferred = result.suggestions.first { $0.id == "python-tests" } ?? result.suggestions.first
             selectedChecks = Set(result.suggestions.contains { $0.check.kind == "creator_offer" } ? result.suggestions.map(\.id) : preferred.map { [$0.id] } ?? [])
-            checkNotice = result.notices.joined(separator:"\n");projectReady = result.ready;readinessMessage = result.readinessMessage
+            checkNotice = result.notices.joined(separator:"\n");projectReady = result.ready;checkpointAvailable = result.checkpointAvailable ?? false;readinessMessage = result.readinessMessage
             if let memory = result.environmentMemory {
                 let checks = memory.results.preflight?.contains(where:{ $0.status == "blocked" }) == true ? memory.results.preflight ?? [] : memory.results.checks ?? memory.results.preflight ?? []
                 projectMemory = checks.map { $0.label+": "+($0.status == "blocked" ? "couldn’t run last time" : $0.status == "passed" || $0.status == "ready" ? "worked last time" : "needs attention") }.joined(separator:"\n")
@@ -160,7 +161,7 @@ import SwiftUI
                     let argv = checkKind == "command" ? try commandArguments(command) : []
                     checks = [CompletionCheck(kind:checkKind,label:checkKind == "command" ? "Custom check" : "Required file",argv:argv,path:checkKind == "command" ? nil : filePath,text:checkKind == "file_contains" ? requiredText : nil)]
                 }
-                let spec = BuildSpecification(root:root,goal:goal,constraints:constraints.split(separator:"\n").map(String.init),checks:checks,maxTurns:maxTurns,maxSeconds:minutes*60,approved:true,acceptanceCriteria:successCriteria.split(separator:"\n").map(String.init),chatContext:chatContext.isEmpty ? nil : chatContext,designResearch:designResearch,timedImprovement:timedMode,allowFeatureAdditions:allowFeatureAdditions,focus:focus)
+                let spec = BuildSpecification(root:root,goal:goal,constraints:constraints.split(separator:"\n").map(String.init),checks:checks,maxTurns:maxTurns,maxSeconds:minutes*60,approved:true,acceptanceCriteria:successCriteria.split(separator:"\n").map(String.init),chatContext:chatContext.isEmpty ? nil : chatContext,checkpointOnStart:checkpointAvailable,designResearch:designResearch,timedImprovement:timedMode,allowFeatureAdditions:allowFeatureAdditions,focus:focus)
                 let object = try JSONSerialization.jsonObject(with:JSONEncoder().encode(spec)) as! [String:Any]
                 let created: BuildRecord = try await client.request("/builds",method:"POST",body:object)
                 select(created); approved = false
@@ -320,7 +321,7 @@ VStack(alignment:.leading,spacing:10) {
                     Button("Refresh project checks") { Task { await session.findChecks() } }.disabled(session.loadingChecks)
                     Text(session.useSuggestedChecks ? "Checks: "+session.suggestions.filter { session.selectedChecks.contains($0.id) }.map(\.title).joined(separator:", ") : "Check: Custom check").font(.caption).foregroundStyle(.secondary)
                     Toggle("I approve this goal, criteria and checks",isOn:$session.approved)
-                    Button(session.timedMode ? "Start improvement session" : "Start building") { session.start() }.buttonStyle(.borderedProminent).disabled(!session.canStart)
+                    Button(session.checkpointAvailable ? "Create checkpoint & start" : session.timedMode ? "Start improvement session" : "Start building") { session.start() }.buttonStyle(.borderedProminent).disabled(!session.canStart)
                     Text("Review changes before applying them. Your original files stay untouched.").font(.caption).foregroundStyle(.secondary)
                 }.padding(.horizontal,8)
                 }.disabled(session.job != nil || session.busy).frame(minWidth:340,idealWidth:410)

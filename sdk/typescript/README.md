@@ -49,3 +49,7 @@ Timed work runs in a separate worktree, not in the referenced desktop chat.
 sessions. Set it to `false` for local-only design work. `payload.design_brief`
 contains the saved direction, priorities, selected local skills, advisory source
 links and research limitations. No additional design approval is required.
+
+Use `checkpoint_on_start:true` with the already-approved build specification to
+save current tracked/non-ignored files as a local starting snapshot. This leaves
+the source branch, staged changes and working files unchanged; no push occurs.

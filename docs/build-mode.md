@@ -394,7 +394,7 @@ was used. Agent calls add latency and token use: this mode is useful for iterati
 work, and a single direct request remains faster for a tiny edit.
 
 Original source files stay untouched. Open the retained **result folder** to inspect
-and run the changes. Existing projects must have a clean committed Git state.
+and run the changes. Existing projects can use a clean Git state or **Create checkpoint & start** for current unsaved work.
 Checks are optional only for timed sessions, and sessions without checks remain
 unverified. Automated passes still require human confirmation of the requested
 behavior. Changes are never automatically merged, pushed or deployed.
@@ -451,3 +451,24 @@ its CC BY 4.0 attribution. No skill content is copied into this repository.
 
 The research command explicitly sets [`web_search="live"`](https://learn.chatgpt.com/docs/config-file/config-reference#web_search);
 other agent roles set it to `disabled` rather than inheriting CLI defaults.
+
+
+## Create checkpoint & start
+
+If the selected Git project has unsaved changes, the start action becomes
+**Create checkpoint & start** after you approve the goal. It saves tracked and
+non-ignored files to a local starting snapshot, then runs the session in a detached
+worktree based on that snapshot. No manual commit or stash is required. Ignored
+files are excluded; existing dependency directories retain their read-only sharing
+behavior.
+
+The snapshot uses a separate temporary Git index and a private
+`refs/prompt-aid/checkpoints/<run-id>` ref. It does not move your branch, change your
+staged selections, alter working files, run commit hooks or push anything. The run
+records its checkpoint commit/ref for recovery. A repository with no first commit
+can also be checkpointed without moving its source branch. Conflicted Git indexes
+and unsaved submodule changes need resolution first. Edits detected while capturing
+the snapshot abort preparation and ask you to retry. Checkpoint work shares the
+session deadline and Stop control. Normal clean-project starts keep their existing
+behavior, and API callers must explicitly send `checkpoint_on_start:true` to start
+from unsaved work.

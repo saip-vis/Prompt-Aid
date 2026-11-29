@@ -170,7 +170,7 @@ class BuildController:
         if not self.codex and not self.worker_factory:raise ValueError('Install/sign in to Codex CLI before starting Build mode.')
         root=Path(self.store.workspace.root(spec['root']))
         if git(root,'rev-parse','--show-toplevel').stdout.strip()!=str(root):raise ValueError('Build mode requires the Git repository root.')
-        if git(root,'status','--porcelain').stdout.strip():raise ValueError('Commit or stash project changes first. Build mode never stashes or overwrites them.')
+        if git(root,'status','--porcelain').stdout.strip() and not spec.get('checkpoint_on_start'):raise ValueError('Use Create checkpoint & start, or save your changes in Git first.')
         if not spec.get('approved'):raise ValueError('Review and approve the goal, constraints and checks before starting.')
         # One controller owner/worktree per selected source project.
         with self.lock:
@@ -451,7 +451,15 @@ class BuildController:
         try:
             if stop.is_set():raise InterruptedError('Stopped.')
             self.store.update(id,'preparing',message='Creating isolated Git worktree.')
-            if answer is None:git(spec['root'],'worktree','add','--detach',str(worktree),'HEAD')
+            if answer is None:
+                base='HEAD'
+                if spec.get('checkpoint_on_start'):
+                    from backend.checkpoints import create
+                    base,ref=create(spec['root'],directory,id,stop,deadline)
+                    self.store.update(id,checkpoint_commit=base,checkpoint_ref=ref)
+                    self.store.event(id,'checkpoint',{'summary':'Saved a local starting checkpoint without changing the source branch or index.','commit':base,'ref':ref})
+                if stop.is_set() or time.monotonic()>=deadline:raise InterruptedError('Stopped.' if stop.is_set() else 'Time budget exhausted.')
+                git(spec['root'],'worktree','add','--detach',str(worktree),base)
             # Share only existing dependency directories read-only through sandbox.
             for name in ['node_modules','.venv']:
                 original=Path(spec['root'])/name
