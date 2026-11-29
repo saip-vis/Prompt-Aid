@@ -414,3 +414,40 @@ goal and constraints take priority. Timed agents work in a separate worktree and
 do not post into the original chat. The existing Review **Send to linked chat**
 route remains available for Codex-managed execution in that chat; its execution
 is separate from this controller's timer.
+
+## Automatic design ideator
+
+For timed sessions with **Design & usability** focus, **Research design references**
+is on by default. The read-only ideator inspects the project, uses Codex's built-in
+live web search for relevant public references, and selects a coherent direction
+and relevant installed design skills. It makes taste decisions automatically:
+there is no intermediate design-approval step. Your approved goal, constraints,
+feature scope, Pause and Stop still apply.
+
+The design brief, priorities, sources and limitations appear in Results. The same
+brief reaches the builder and each evaluator so successive improvements share a
+direction. Resume reuses the saved brief. Research receives at most 30% of the
+remaining session time, capped at 90 seconds and reserving at least 15 seconds for
+implementation. Timeout or unavailable search falls back to local guidance; it
+does not hold the whole session hostage. Disable research for a faster local-only
+session. Research and all agent calls share the original timer and cancellation.
+
+Only the ideator enables web search; builder/evaluator web search is explicitly
+disabled and command networking stays disabled. Queries are instructed to use
+generic product/category terms rather than private code, paths or chat excerpts.
+Pages are untrusted reference data and source links are model-selected, advisory
+references—not independent proof of a design claim. Web activity is recorded;
+if no activity is observed, returned links are omitted. The brief never claims
+rendered visual testing: the current evaluator checks files and approved checks,
+not automatic browser screenshots. Visually inspect the result yourself.
+
+Skill discovery is deliberately local: known design skill folders (`unslop`,
+`frontend-design`, `web-design-guidelines`, `accessibility`, `webapp-testing`) under
+`~/.codex/skills`. Only existing nonsymlink SKILL.md and bounded Markdown references
+are provided read-only; scripts and remote skill installers are not executed.
+Remote guidance may inform design references, but is never silently installed.
+Unslop is by Damir Sokolovsky and remains in its original installed location with
+its CC BY 4.0 attribution. No skill content is copied into this repository.
+
+The research command explicitly sets [`web_search="live"`](https://learn.chatgpt.com/docs/config-file/config-reference#web_search);
+other agent roles set it to `disabled` rather than inheriting CLI defaults.

@@ -151,3 +151,8 @@ chooses one task, a builder changes an isolated worktree, and real checks inform
 the next cycle. Pause, resume with the remaining budget, or stop; final human
 review remains required. The Project menu can create a new Git project or select
 one from a Codex chat. See [workflow and limits](docs/build-mode.md#timed-improvement-sessions).
+
+Design sessions can now begin with an **automatic ideator** that researches public
+references, chooses a direction and selects installed design guidance. The brief
+flows into every build/evaluation cycle without a mid-build taste approval.
+[Research behavior, time budget and limits](docs/build-mode.md#automatic-design-ideator).

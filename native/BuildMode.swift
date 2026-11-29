@@ -11,6 +11,7 @@ import SwiftUI
     @Published var comparisonBaselineID = "";@Published var replayIndex = 0
     @Published var checkKind = "command"; @Published var command = ""; @Published var filePath = ""; @Published var requiredText = ""
     @Published var answer = ""
+    @Published var designResearch = true
     @Published var timedMode = false;@Published var focus = "ui";@Published var allowFeatureAdditions = false;@Published var showChatProject = false
     @Published var maxTurns = 3; @Published var minutes = 10; @Published var approved = false
     @Published var job: BuildRecord?; @Published var history: [BuildRecord] = []; @Published var events: [BuildEvent] = []
@@ -159,7 +160,7 @@ import SwiftUI
                     let argv = checkKind == "command" ? try commandArguments(command) : []
                     checks = [CompletionCheck(kind:checkKind,label:checkKind == "command" ? "Custom check" : "Required file",argv:argv,path:checkKind == "command" ? nil : filePath,text:checkKind == "file_contains" ? requiredText : nil)]
                 }
-                let spec = BuildSpecification(root:root,goal:goal,constraints:constraints.split(separator:"\n").map(String.init),checks:checks,maxTurns:maxTurns,maxSeconds:minutes*60,approved:true,acceptanceCriteria:successCriteria.split(separator:"\n").map(String.init),chatContext:chatContext.isEmpty ? nil : chatContext,timedImprovement:timedMode,allowFeatureAdditions:allowFeatureAdditions,focus:focus)
+                let spec = BuildSpecification(root:root,goal:goal,constraints:constraints.split(separator:"\n").map(String.init),checks:checks,maxTurns:maxTurns,maxSeconds:minutes*60,approved:true,acceptanceCriteria:successCriteria.split(separator:"\n").map(String.init),chatContext:chatContext.isEmpty ? nil : chatContext,designResearch:designResearch,timedImprovement:timedMode,allowFeatureAdditions:allowFeatureAdditions,focus:focus)
                 let object = try JSONSerialization.jsonObject(with:JSONEncoder().encode(spec)) as! [String:Any]
                 let created: BuildRecord = try await client.request("/builds",method:"POST",body:object)
                 select(created); approved = false
@@ -171,6 +172,7 @@ import SwiftUI
         comparison = nil;comparisonBaselineID = "";replayIndex = 0
         poll?.cancel();root = record.spec.root;goal = record.spec.goal;constraints = record.spec.constraints.joined(separator:"\n")
         maxTurns = record.spec.maxTurns;minutes = max(1,record.spec.maxSeconds/60);approved = false;successCriteria = (record.spec.acceptanceCriteria ?? []).joined(separator:"\n");verificationNotes = [:]
+        designResearch = record.spec.designResearch ?? true
         timedMode = record.spec.timedImprovement ?? false;focus = record.spec.focus ?? "ui";allowFeatureAdditions = record.spec.allowFeatureAdditions ?? false
         showCriteria = !successCriteria.isEmpty
         if let check = record.spec.checks.first { checkKind = check.kind;command = displayCommand(check.argv);filePath = check.path ?? "";requiredText = check.text ?? "" }
@@ -279,7 +281,8 @@ import SwiftUI
             }
         }.padding(20).frame(minWidth:800,minHeight:650).task { await session.connect() }
         .sheet(isPresented:$session.showChatProject) { ChatProjectChooser(session:session) }
-        .onChange(of:session.timedMode) { value in session.approved = false;session.maxTurns = value ? 6 : 3 }
+        .onChange(of:session.timedMode) { value in session.approved = false;if session.job == nil { session.maxTurns = value ? 6 : 3 } }
+        .onChange(of:session.designResearch) { _ in session.approved = false }
         .onChange(of:session.focus) { _ in session.approved = false }
         .onChange(of:session.allowFeatureAdditions) { _ in session.approved = false }
         .onChange(of:session.chatReference) { _ in session.approved = false }
