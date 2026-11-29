@@ -3,8 +3,8 @@ import SwiftUI
 struct ResultCard: ViewModifier {
     func body(content: Content) -> some View {
         content.padding(16).frame(maxWidth:.infinity,alignment:.leading)
-            .background(Color.primary.opacity(0.035),in:RoundedRectangle(cornerRadius:12))
-            .overlay(RoundedRectangle(cornerRadius:12).stroke(Color.primary.opacity(0.08),lineWidth:1))
+            .background(PromptAidTheme.surface,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(PromptAidTheme.border,lineWidth:1))
     }
 }
 
@@ -89,7 +89,7 @@ struct ResultCard: ViewModifier {
         VStack(alignment:.leading,spacing:12) {
             HStack(alignment:.top,spacing:10) {
                 Image(systemName:job.outcome?.code == "verified" ? "checkmark.circle" : "circle.dotted")
-                    .font(.system(size:22)).foregroundStyle(job.outcome?.code == "verified" ? Color.green : Color.secondary)
+                    .font(.system(size:22)).foregroundStyle(job.outcome?.code == "verified" ? Color.green : PromptAidTheme.purple)
                 Text(job.resultsTitle).font(.system(size:22,weight:.medium)).fixedSize(horizontal:false,vertical:true)
                 Spacer(minLength:0)
                 if session.active { ProgressView().controlSize(.small) }
@@ -129,7 +129,7 @@ struct ResultFigure: View {
         VStack(alignment:.leading,spacing:8) {
             HStack(alignment:.top,spacing:8) {
                 Image(systemName:criterion.status == "confirmed" ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(criterion.status == "confirmed" ? Color.green : Color.secondary)
+                    .foregroundStyle(criterion.status == "confirmed" ? Color.green : PromptAidTheme.purple)
                 Text(criterion.text).font(.body).textSelection(.enabled)
             }
             if let checks = criterion.automatedEvidence,!checks.isEmpty {

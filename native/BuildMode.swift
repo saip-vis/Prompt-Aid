@@ -300,12 +300,15 @@ import SwiftUI
     var body: some View {
         VStack(alignment:.leading,spacing:14) {
             HStack {
+                Text("P").font(.system(size:22,weight:.medium,design:.serif))
+                    .foregroundStyle(PromptAidTheme.canvas).frame(width:36,height:36)
+                    .background(PromptAidTheme.gold,in:RoundedRectangle(cornerRadius:10))
                 VStack(alignment:.leading,spacing:3) {
                     Text("Prompt Aid · Build").font(.system(size:23,weight:.semibold))
                     Text("Describe a change. Choose checks. Review the result.").foregroundStyle(.secondary)
                 }
                 Spacer()
-                if session.active { Button("Stop build",role:.destructive) { session.stop() }.buttonStyle(.borderedProminent) }
+                if session.active { Button("Stop build",role:.destructive) { session.stop() }.buttonStyle(.borderedProminent).tint(PromptAidTheme.tangerine).foregroundStyle(PromptAidTheme.canvas) }
                 Button("Reconnect") { Task { await session.connect() } }.disabled(session.active)
             }
             Divider()
@@ -314,7 +317,9 @@ import SwiftUI
                 BuildResultsView(session:session)
 
             }
-        }.padding(20).frame(minWidth:800,minHeight:650).task { await session.connect() }
+        }.padding(20).frame(minWidth:800,minHeight:650)
+        .foregroundStyle(PromptAidTheme.text).tint(PromptAidTheme.purple).accentColor(PromptAidTheme.purple)
+        .background(PromptAidTheme.canvas).preferredColorScheme(.dark).task { await session.connect() }
         .sheet(isPresented:$session.showChatProject) { ChatProjectChooser(session:session) }
         .onChange(of:session.timedMode) { value in session.approved = false;if session.job == nil { session.maxTurns = value ? 6 : 3 } }
         .onChange(of:session.designResearch) { _ in session.approved = false }
@@ -351,11 +356,11 @@ VStack(alignment:.leading,spacing:10) {
                 }
                 Divider()
                 VStack(alignment:.leading,spacing:8) {
-                    Text(session.readinessMessage).font(.caption).foregroundStyle(session.projectReady ? Color.secondary : Color.orange)
+                    Text(session.readinessMessage).font(.caption).foregroundStyle(session.projectReady ? Color.secondary : PromptAidTheme.tangerine)
                     Button("Refresh starting version & checks") { Task { await session.findChecks() } }.disabled(session.loadingChecks)
                     Text(session.useSuggestedChecks ? "Checks: "+session.suggestions.filter { session.selectedChecks.contains($0.id) }.map(\.title).joined(separator:", ") : "Check: Custom check").font(.caption).foregroundStyle(.secondary)
                     Toggle("I approve this goal, criteria and checks",isOn:$session.approved)
-                    Button(session.continuingLatest ? "Continue from latest result" : session.checkpointAvailable ? "Create checkpoint & start" : session.timedMode ? "Start improvement session" : "Start building") { session.start() }.buttonStyle(.borderedProminent).disabled(!session.canStart)
+                    Button(session.continuingLatest ? "Continue from latest result" : session.checkpointAvailable ? "Create checkpoint & start" : session.timedMode ? "Start improvement session" : "Start building") { session.start() }.buttonStyle(.borderedProminent).foregroundStyle(PromptAidTheme.canvas).disabled(!session.canStart)
                     Text("Review changes before applying them. Your original files stay untouched.").font(.caption).foregroundStyle(.secondary)
                 }.padding(.horizontal,8)
                 }.disabled(session.job != nil || session.busy).frame(minWidth:340,idealWidth:410)
@@ -375,15 +380,15 @@ VStack(alignment:.leading,spacing:10) {
 
     @ViewBuilder var goalSection: some View {
                         Text("What would you like to build?").font(.headline)
-                        TextEditor(text:$session.goal).font(.body).frame(height:100).border(.secondary.opacity(0.25))
+                        TextEditor(text:$session.goal).font(.body).frame(height:100).modifier(PromptAidField())
                             .accessibilityLabel("What would you like to build?")
                         DisclosureGroup("Anything to preserve or avoid? (optional)",isExpanded:$session.showConstraints) {
                             Text("One instruction per line, such as ‘Keep the current design’ or ‘Add no dependencies’.").font(.caption).foregroundStyle(.secondary)
-                            TextEditor(text:$session.constraints).font(.body).frame(height:65).border(.secondary.opacity(0.25)).accessibilityLabel("Constraints")
+                            TextEditor(text:$session.constraints).font(.body).frame(height:65).modifier(PromptAidField()).accessibilityLabel("Constraints")
                         }
                         DisclosureGroup("What should be true when finished? (optional)",isExpanded:$session.showCriteria) {
                             Text("One observable result per line. For a Copy button: ‘Copies the saved text’ and ‘Shows Copied’. You’ll confirm these after automated checks pass. Leave blank to review the goal as a whole.").font(.caption).foregroundStyle(.secondary)
-                            TextEditor(text:$session.successCriteria).font(.body).frame(height:75).border(.secondary.opacity(0.25)).accessibilityLabel("Success criteria")
+                            TextEditor(text:$session.successCriteria).font(.body).frame(height:75).modifier(PromptAidField()).accessibilityLabel("Success criteria")
                         }
     }
 
@@ -438,7 +443,7 @@ VStack(alignment:.leading,spacing:10) {
     func applicationDidFinishLaunching(_ notification:Notification) {
         installEditingMenu()
         let window = NSWindow(contentRect:NSRect(x:0,y:0,width:1000,height:800),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-        window.title = "Prompt Aid · Build";window.contentViewController = NSHostingController(rootView:BuildView(session:session));window.minSize = NSSize(width:800,height:650);window.delegate = self;window.center();window.makeKeyAndOrderFront(nil);self.window = window;NSApp.activate(ignoringOtherApps:true)
+        window.title = "Prompt Aid · Build";window.appearance = NSAppearance(named:.darkAqua);window.backgroundColor = PromptAidTheme.window;window.contentViewController = NSHostingController(rootView:BuildView(session:session));window.minSize = NSSize(width:800,height:650);window.delegate = self;window.center();window.makeKeyAndOrderFront(nil);self.window = window;NSApp.activate(ignoringOtherApps:true)
     }
     func windowShouldClose(_ sender:NSWindow)->Bool {
         if session.active { session.status = "Use Stop build before closing this active session.";return false }
