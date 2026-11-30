@@ -37,7 +37,7 @@ struct ResultCard: ViewModifier {
                             if job.spec.timedImprovement == true { ImprovementProgress(session:session,job:job) }
                             ResultSummaryView(session:session,job:job)
                             if !session.active {
-                                BuildComparisonView(session:session)
+                                if !job.spec.checks.isEmpty { BuildComparisonView(session:session) }
                                 if job.spec.checks.contains(where:{ $0.kind == "creator_offer" }) {
                                     CheckLearningView(session:session,job:job).id(job.id)
                                 }
@@ -64,7 +64,7 @@ struct ResultCard: ViewModifier {
                             if !session.active {
                                 HStack {
                                     Button("New session") { session.newBuild();proxy.scrollTo("top",anchor:.top) }
-                                    Button("Run checks again") { session.recheck() }.help("Reruns the approved checks for up to three minutes. No coding worker or new AI request.")
+                                    Button("Run checks again") { session.recheck() }.disabled(job.spec.checks.isEmpty).help("Reruns the approved checks for up to three minutes. No coding worker or new AI request.")
                                 }.disabled(session.busy)
                             }
                         } else {
@@ -145,7 +145,9 @@ struct ResultFigure: View {
                         Button("Confirm this item") { session.confirm(index) }.disabled(session.busy || (session.verificationNotes[index] ?? "").trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                     }.padding(.top,8)
                 }.font(.subheadline)
-            } else { Text("Available after the checks pass.").font(.caption).foregroundStyle(.secondary) }
+            } else {
+                Text(job.spec.checks.isEmpty ? "No automated checks were selected. Inspect the result files yourself; this item remains unverified." : job.state == "budget_exhausted" || job.state == "stopped" ? "This session ended before final verification. Run the checks again to review this item." : "Available after the checks pass.").font(.caption).foregroundStyle(.secondary)
+            }
         }.modifier(ResultCard())
     }
 }

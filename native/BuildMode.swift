@@ -1,9 +1,10 @@
 import AppKit
 import SwiftUI
+import Combine
 
 @MainActor final class BuildSession: ObservableObject {
     @Published var roots: [String] = []
-    @Published var root = UserDefaults.standard.string(forKey:"PromptAid.selectedProject") ?? "" { didSet { UserDefaults.standard.set(root,forKey:"PromptAid.selectedProject");if oldValue != root { latestVersion = nil;versionUnavailable = false;useLatestResult = true;versionLoaded = false } } }
+    @Published var root = UserDefaults.standard.string(forKey:"PromptAid.selectedProject") ?? "" { willSet { if newValue != root { saveDraft() } } didSet { UserDefaults.standard.set(root,forKey:"PromptAid.selectedProject");if oldValue != root { latestVersion = nil;versionUnavailable = false;useLatestResult = true;versionLoaded = false;if draftReady { restoreDraft() } } } }
     @Published var versionLoaded = false
     @Published var useLatestResult = true;@Published var latestVersion: StartingVersion?;@Published var versionUnavailable = false;@Published var versionNotice = ""
     var continuingLatest: Bool { useLatestResult && latestVersion != nil }
@@ -30,7 +31,56 @@ import SwiftUI
     private var suggestionRequest = UUID()
     var active: Bool { guard let job else { return false }; return ["queued","preparing","preflight","working","checking","correcting","stopping"].contains(job.state) }
     var hasChecks: Bool { useSuggestedChecks ? suggestions.contains { selectedChecks.contains($0.id) } : (checkKind == "command" ? !command.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty : !filePath.isEmpty && (checkKind != "file_contains" || !requiredText.isEmpty)) }
-    var canStart: Bool { approved && chatContext.unicodeScalars.count <= 12000 && !busy && !importingChat && job == nil && !loadingChecks && versionLoaded && !(useLatestResult && versionUnavailable) && (continuingLatest || projectReady || checkpointAvailable) && (hasChecks || timedMode) && workerAvailable && !root.isEmpty && !goal.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+    private let draftStore = BuildDraftStore()
+    private var draftReady = false
+    private var draftSelection: Set<String>?
+    private var checksIdentity = ""
+    @Published var startError = ""
+    @Published var draftNotice = ""
+    func saveDraft() {
+        guard draftReady,job == nil,!root.isEmpty,!loadingChecks else { return }
+        var draft = BuildDraft()
+        draft.root = root;draft.goal = goal;draft.constraints = constraints;draft.criteria = successCriteria
+        draft.chatReference = chatReference;draft.chatContext = chatContext;draft.referenceOnly = referenceOnlyChat
+        draft.timed = timedMode;draft.focus = focus;draft.research = designResearch;draft.features = allowFeatureAdditions
+        draft.minutes = minutes;draft.turns = maxTurns;draft.latest = useLatestResult;draft.suggested = useSuggestedChecks
+        draft.selected = selectedChecks;draft.checkKind = checkKind;draft.command = command;draft.filePath = filePath;draft.requiredText = requiredText
+        do { try draftStore.save(draft);if draftNotice != "Draft saved on this Mac" { draftNotice = "Draft saved on this Mac" } }
+        catch { let message = "Draft could not be saved: "+error.localizedDescription;if draftNotice != message { draftNotice = message } }
+    }
+    private func restoreDraft() {
+        let saved = draftStore.load(root)
+        let draft = saved ?? BuildDraft(root:root)
+        goal = draft.goal;constraints = draft.constraints;successCriteria = draft.criteria
+        chatReference = draft.chatReference;chatContext = draft.chatContext;referenceOnlyChat = draft.referenceOnly;chatNotice = ""
+        timedMode = draft.timed;focus = draft.focus;designResearch = draft.research;allowFeatureAdditions = draft.features
+        minutes = min(30,max(1,draft.minutes));maxTurns = min(draft.timed ? 20 : 5,max(1,draft.turns))
+        useLatestResult = draft.latest;useSuggestedChecks = draft.suggested;draftSelection = saved == nil ? nil : draft.selected
+        checkKind = draft.checkKind;command = draft.command;filePath = draft.filePath;requiredText = draft.requiredText
+        approved = false;startError = "";showConstraints = !constraints.isEmpty;showCriteria = !successCriteria.isEmpty
+        draftNotice = saved == nil ? "" : "Draft restored · review before starting"
+    }
+    var startBlocker: String? {
+        if busy { return "Please wait for the current request to finish." }
+        if job != nil { return "Choose New session to prepare another build." }
+        if client == nil { return "Reconnect to the local workspace before starting." }
+        if root.isEmpty { return "Choose a project folder first." }
+        if loadingChecks { return "Checking the starting version and available tests…" }
+        if !versionLoaded { return "Refresh the starting version and checks, or reconnect." }
+        if useLatestResult && versionUnavailable { return versionNotice }
+        if !(continuingLatest || projectReady || checkpointAvailable) { return readinessMessage }
+        if !workerAvailable { return "Install Codex CLI and sign in, then reconnect." }
+        if goal.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { return "Describe what you would like to build." }
+        if importingChat { return "Wait for the chat context to finish importing." }
+        if chatContext.unicodeScalars.count > 12000 { return "Shorten the imported chat context to 12,000 characters." }
+        if !hasChecks && !timedMode { return "Select a check, add your own in Advanced options, or use a timed session." }
+        if !useSuggestedChecks && hasChecks && checkKind == "command" {
+            do { _ = try commandArguments(command) } catch { return "Fix the custom command: "+error.localizedDescription }
+        }
+        if !approved { return "Review the goal and checks, then tick the approval box." }
+        return nil
+    }
+    var canStart: Bool { startBlocker == nil }
     func connect() async {
         do {
             client = try ServiceClient.configured()
@@ -40,19 +90,26 @@ import SwiftUI
             demo = try? await client.request("/builds/demo")
             let saved: BuildList = try await client.request("/builds"); history = saved.builds
             status = workerAvailable ? "Describe what you want to build. We’ll suggest how to check it." : "Codex CLI is unavailable. Install it and sign in before starting."
-            await findChecks()
-        } catch { status = error.localizedDescription }
+            if job == nil {
+                draftReady = true;restoreDraft()
+                if let running = history.first(where:{ ["queued","preparing","preflight","working","checking","correcting","stopping"].contains($0.state) }) {
+                    select(running);return
+                }
+            }
+            await findChecks();startError = ""
+        } catch { status = error.localizedDescription;startError = status }
     }
     func changeProject(_ value: String) {
         if value == "__open__" { openProject();return }
         if value == "__new__" { createProject();return }
         if value == "__chat__" { showChatProject = true;return }
         if value == demo?.spec?.root { loadDemo();return }
-        clearChat();root = value;latestVersion = nil;versionUnavailable = false;useLatestResult = true; approved = false; useSuggestedChecks = true
+        root = value;approved = false
         Task { await findChecks() }
     }
     func loadDemo() {
         guard !active,!busy,let spec = demo?.spec else { return }
+        saveDraft();draftReady = false
         rememberCurrentRun()
         clearChat()
         poll?.cancel();job = nil;events = [];diff = "";comparison = nil;verificationNotes = [:]
@@ -60,6 +117,7 @@ import SwiftUI
         root = spec.root;goal = spec.goal;constraints = spec.constraints.joined(separator:"\n")
         successCriteria = (spec.acceptanceCriteria ?? []).joined(separator:"\n");showCriteria = true
         maxTurns = spec.maxTurns;minutes = max(1,spec.maxSeconds/60);useSuggestedChecks = true;approved = false;advanced = false
+        draftReady = true
         status = "Fictional creator-inbox demo. Starting code is deliberately flawed; approve to measure it and supervise a fix."
         Task { await findChecks() }
     }
@@ -67,8 +125,9 @@ import SwiftUI
         guard !active,!busy else { return }
         rememberCurrentRun()
         poll?.cancel();job = nil;events = [];diff = "";answer = "";verificationNotes = [:];comparison = nil
-        useSuggestedChecks = true;approved = false;advanced = false
-        useLatestResult = true
+        draftReady = true
+        if draftStore.load(root) != nil { restoreDraft() } else { useSuggestedChecks = true;useLatestResult = true }
+        approved = false;advanced = false
         status = "Continue the latest saved result, or choose project files to start fresh."
         Task { await findChecks() }
     }
@@ -83,7 +142,7 @@ import SwiftUI
             do {
                 guard let client else { return }
                 let result: ProjectCreated = try await client.request("/projects/open",method:"POST",body:["root":url.path,"approved":true])
-                roots = result.roots;root = result.root;referenceOnlyChat = !chatContext.isEmpty;useSuggestedChecks = true
+                roots = result.roots;root = result.root;approved = false
                 await findChecks();status = "Selected project. Review the goal, then start."
             } catch { status = error.localizedDescription;readinessMessage = status }
         }
@@ -153,6 +212,8 @@ import SwiftUI
         guard let client,!root.isEmpty else { return }
         let project = root; let request = UUID(); suggestionRequest = request
         approved = false;versionLoaded = false; loadingChecks = true; projectReady = false;checkpointAvailable = false
+        let identity = project+"|"+(continuingLatest ? latestVersion?.id ?? "" : "project")
+        let retainedSelection = draftSelection ?? (checksIdentity == identity ? selectedChecks : nil)
         suggestions = []; selectedChecks = []; checkNotice = "";projectMemory = ""; readinessMessage = "Checking your project…"
         do {
             var query = URLComponents(); query.queryItems = [URLQueryItem(name:"root",value:project)]
@@ -170,6 +231,8 @@ import SwiftUI
             // Start with one relevant suite; the user can add other project suites.
             let preferred = result.suggestions.first { $0.id == "python-tests" } ?? result.suggestions.first
             selectedChecks = Set(result.suggestions.contains { $0.check.kind == "creator_offer" } ? result.suggestions.map(\.id) : preferred.map { [$0.id] } ?? [])
+            if let retainedSelection { selectedChecks = retainedSelection.intersection(Set(suggestions.map(\.id))) }
+            draftSelection = nil;checksIdentity = identity
             checkNotice = result.notices.joined(separator:"\n");projectReady = result.ready;checkpointAvailable = result.checkpointAvailable ?? false;versionLoaded = true;readinessMessage = result.readinessMessage
             if let memory = result.environmentMemory {
                 let checks = memory.results.preflight?.contains(where:{ $0.status == "blocked" }) == true ? memory.results.preflight ?? [] : memory.results.checks ?? memory.results.preflight ?? []
@@ -184,7 +247,7 @@ import SwiftUI
         if suggestionRequest == request { loadingChecks = false }
     }
     func start() {
-        guard canStart else { return };busy = true
+        guard canStart else { return };saveDraft();startError = "";busy = true
         Task { @MainActor in
             defer { busy = false }
             do {
@@ -199,10 +262,11 @@ import SwiftUI
                 let object = try JSONSerialization.jsonObject(with:JSONEncoder().encode(spec)) as! [String:Any]
                 let created: BuildRecord = try await client.request("/builds",method:"POST",body:object)
                 select(created); approved = false
-            } catch { status = error.localizedDescription }
+            } catch { status = error.localizedDescription;startError = status;approved = false }
         }
     }
     func select(_ record: BuildRecord) {
+        saveDraft();draftReady = false
         rememberCurrentRun()
         comparison = nil;comparisonBaselineID = "";replayIndex = 0
         poll?.cancel();root = record.spec.root;goal = record.spec.goal;constraints = record.spec.constraints.joined(separator:"\n")
@@ -321,7 +385,8 @@ import SwiftUI
         .foregroundStyle(PromptAidTheme.text).tint(PromptAidTheme.purple).accentColor(PromptAidTheme.purple)
         .background(PromptAidTheme.canvas).preferredColorScheme(.dark).task { await session.connect() }
         .sheet(isPresented:$session.showChatProject) { ChatProjectChooser(session:session) }
-        .onChange(of:session.timedMode) { value in session.approved = false;if session.job == nil { session.maxTurns = value ? 6 : 3 } }
+        .onReceive(session.objectWillChange.debounce(for:.milliseconds(350),scheduler:RunLoop.main)) { _ in session.saveDraft() }
+        .onChange(of:session.timedMode) { _ in session.approved = false }
         .onChange(of:session.designResearch) { _ in session.approved = false }
         .onChange(of:session.focus) { _ in session.approved = false }
         .onChange(of:session.allowFeatureAdditions) { _ in session.approved = false }
@@ -359,6 +424,8 @@ VStack(alignment:.leading,spacing:10) {
                     Text(session.readinessMessage).font(.caption).foregroundStyle(session.projectReady ? Color.secondary : PromptAidTheme.tangerine)
                     Button("Refresh starting version & checks") { Task { await session.findChecks() } }.disabled(session.loadingChecks)
                     Text(session.useSuggestedChecks ? "Checks: "+session.suggestions.filter { session.selectedChecks.contains($0.id) }.map(\.title).joined(separator:", ") : "Check: Custom check").font(.caption).foregroundStyle(.secondary)
+                    if let reason = session.startBlocker { Text(reason).font(.caption).foregroundStyle(PromptAidTheme.tangerine).accessibilityIdentifier("start-blocker") }
+                    if !session.startError.isEmpty { Text(session.startError).font(.caption).foregroundStyle(PromptAidTheme.tangerine).textSelection(.enabled) }
                     Toggle("I approve this goal, criteria and checks",isOn:$session.approved)
                     Button(session.continuingLatest ? "Continue from latest result" : session.checkpointAvailable ? "Create checkpoint & start" : session.timedMode ? "Start improvement session" : "Start building") { session.start() }.buttonStyle(.borderedProminent).foregroundStyle(PromptAidTheme.canvas).disabled(!session.canStart)
                     Text("Review changes before applying them. Your original files stay untouched.").font(.caption).foregroundStyle(.secondary)
@@ -380,6 +447,7 @@ VStack(alignment:.leading,spacing:10) {
 
     @ViewBuilder var goalSection: some View {
                         Text("What would you like to build?").font(.headline)
+                        if !session.draftNotice.isEmpty { Text(session.draftNotice).font(.caption).foregroundStyle(.secondary) }
                         TextEditor(text:$session.goal).font(.body).frame(height:100).modifier(PromptAidField())
                             .accessibilityLabel("What would you like to build?")
                         DisclosureGroup("Anything to preserve or avoid? (optional)",isExpanded:$session.showConstraints) {
@@ -430,8 +498,10 @@ VStack(alignment:.leading,spacing:10) {
                                         if session.checkKind == "file_contains" { TextField("Required text",text:$session.requiredText) }
                                     }
                                 }
-                                Stepper("Up to \(session.maxTurns) attempts",value:$session.maxTurns,in:1...(session.timedMode ? 20 : 5))
-                                Stepper("\(session.minutes)-minute limit",value:$session.minutes,in:1...30)
+                                if !session.timedMode {
+                                    Stepper("Up to \(session.maxTurns) attempts",value:$session.maxTurns,in:1...5)
+                                    Stepper("\(session.minutes)-minute limit",value:$session.minutes,in:1...30)
+                                }
                             }.padding(.top,5)
                         }
     }
@@ -447,10 +517,10 @@ VStack(alignment:.leading,spacing:10) {
     }
     func windowShouldClose(_ sender:NSWindow)->Bool {
         if session.active { session.status = "Use Stop build before closing this active session.";return false }
-        NSApp.terminate(nil);return true
+        session.saveDraft();NSApp.terminate(nil);return true
     }
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
-        guard session.active else { return .terminateNow }
+        guard session.active else { session.saveDraft();return .terminateNow }
         session.stop()
         Task { @MainActor in
             for _ in 0..<30 {
