@@ -2,6 +2,42 @@
 
 A local-first prototype for improving coding prompts before acting on them. The primary workflow is the Prompt Aid **Codex skill**: Codex reviews the draft with its available conversation and project context, using its existing model. No separate API key is needed for that workflow. The assistant can optionally pass its review to the MCP tool, which supplies an editable review card; if the host does not render the card, the assistant can present the same review in chat. This prototype cannot capture or replace an unsent Codex prompt.
 
+## Agent Council
+
+Open **Build → Agent Council** under the goal editor with the local workspace connected.
+**Pizza shop replay** preserves the original recorded four-agent run.
+**Past runs → Pizza shop · Ranked voting demo** opens a pinned offline replay at the vote.
+It leaves the current draft and build history untouched. **Try ranked voting** demonstrates a 2–2–1 split becoming 3–2 with five scripted
+ballots. Both examples run without using Codex or changing scores. For a live run, enter a goal, choose 2–7 agents per
+category and click **Start council**. The planner identifies up to five categories.
+
+Each participant proposes one direction, reviews one peer’s work, then votes
+within its category after seeing the shared proposals and feedback. With three or more
+participants, agents cannot vote for themselves. With two, both options are eligible.
+Expand **Ballots and reasons** to see preferences in order. The live council
+counts the highest remaining choice on each ballot. A strict majority wins.
+Otherwise zero-vote proposals drop together, then the lowest proposal drops
+one at a time and its votes transfer. If several proposals tie at the bottom,
+the fewest second choices loses, then third choices and so on. An unresolved
+elimination tie or a tied final pair earns no points and requires your choice. You can override winners, preview the combined prompt, then choose
+**Use in goal** to return to the editable draft. Starting a build still requires approval.
+
+Winners earn the difference between the top two counts in the decisive round, even
+if you choose a different direction. The local service stores category names, roles
+and scores in `council.sqlite3`. Names match case-insensitively. New categories
+start with Heritage and Futurist plus randomly sampled roles. After a win,
+selection is weighted without replacement by `1 + min(points, 90) / 10`.
+No model weights change. The last eight rounds remain in service memory until
+evicted or the service restarts.
+
+Live planning uses your signed-in Codex CLI with a separate, empty workspace.
+It sends the goal, constraints, success criteria and generated discussion,
+excluding project files and imported chats. Budget for one mapping call plus
+three calls per participant (19 calls for two categories with three agents each).
+At most four calls run concurrently. The overall time limit is 15 minutes with
+two minutes per call. Invalid answers, cancellation or timeouts prevent scoring.
+After updating the app, restart an older workspace service to load the routes.
+
 ## Supervised Build mode
 
 An opt-in native Build dashboard now manages a Codex worker in a detached Git

@@ -71,9 +71,12 @@ def create_app(store, token, build_controller=None):
     if build_controller is None:
         from backend.builds import BuildController,BuildStore
         build_controller=BuildController(BuildStore(store.directory,store))
+    from backend.council import Council, register as register_council
+    council = Council(store.directory, build_controller)
     @asynccontextmanager
     async def lifespan(app):
         yield
+        council.close()
         build_controller.close()
         store.close()
     app = FastAPI(title='Prompt Aid local service', docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -160,6 +163,7 @@ def create_app(store, token, build_controller=None):
 
     from backend.build_api import register
     register(app,build_controller)
+    register_council(app, council)
     return app
 
 

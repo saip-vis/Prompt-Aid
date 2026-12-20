@@ -27,7 +27,7 @@ import Combine
     @Published var checkpointAvailable = false
     @Published var checkNotice = ""; @Published var readinessMessage = ""; @Published var projectReady = false
     @Published var advanced = false; @Published var showConstraints = false
-    private var client: ServiceClient?; private var poll: Task<Void,Never>?
+    private(set) var client: ServiceClient?; private var poll: Task<Void,Never>?
     private var suggestionRequest = UUID()
     var active: Bool { guard let job else { return false }; return ["queued","preparing","preflight","working","checking","correcting","stopping"].contains(job.state) }
     var hasChecks: Bool { useSuggestedChecks ? suggestions.contains { selectedChecks.contains($0.id) } : (checkKind == "command" ? !command.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty : !filePath.isEmpty && (checkKind != "file_contains" || !requiredText.isEmpty)) }
@@ -413,6 +413,7 @@ VStack(alignment:.leading,spacing:10) {
                     VStack(alignment:.leading,spacing:12) {
                         projectSection
                         goalSection
+                        CouncilLauncher(session:session)
                         ChatContextSection(session:session)
                         ImprovementOptions(session:session)
                         checksSection

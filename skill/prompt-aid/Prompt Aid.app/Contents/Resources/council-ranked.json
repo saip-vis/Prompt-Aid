@@ -1,0 +1,180 @@
+{
+  "id": "ranked-example",
+  "stage": "complete",
+  "message": "",
+  "completed": 5,
+  "groups": [
+    {
+      "name": "Pizza shop website",
+      "focus": "Which homepage direction should we choose?",
+      "agents": [
+        {
+          "id": "A",
+          "role": "Heritage",
+          "points": 0,
+          "proposal": {
+            "title": "Neighborhood classic",
+            "idea": "Use vintage lettering, family photos and a printed menu with a pickup button."
+          },
+          "review": {
+            "choice": "B",
+            "strength": "The sign is easy to spot after dark.",
+            "concern": "Bright graphics could overpower the food."
+          },
+          "vote": {
+            "ranking": [
+              "B",
+              "C",
+              "D",
+              "E"
+            ],
+            "reason": "The neon sign gives the shop a recognizable street presence. The gallery is a close second."
+          },
+          "votes": 2
+        },
+        {
+          "id": "B",
+          "role": "Futurist",
+          "points": 0,
+          "proposal": {
+            "title": "Neon slice bar",
+            "idea": "Open on a glowing slice sign with a bold menu and quick mobile ordering."
+          },
+          "review": {
+            "choice": "C",
+            "strength": "Large images make it easy to compare toppings.",
+            "concern": "Customers on slow connections may wait for the photos."
+          },
+          "vote": {
+            "ranking": [
+              "A",
+              "C",
+              "D",
+              "E"
+            ],
+            "reason": "The neighborhood concept is distinctive. The gallery also puts the food up front."
+          },
+          "votes": 3
+        },
+        {
+          "id": "C",
+          "role": "Storyteller",
+          "points": 0,
+          "proposal": {
+            "title": "Slice gallery",
+            "idea": "Show a photographed lineup of pizzas with short notes from the kitchen."
+          },
+          "review": {
+            "choice": "D",
+            "strength": "A short menu makes ordering fast.",
+            "concern": "It gives visitors little sense of the shop."
+          },
+          "vote": {
+            "ranking": [
+              "B",
+              "A",
+              "D",
+              "E"
+            ],
+            "reason": "The neon identity works in a single image. The family photos also tell a story."
+          },
+          "votes": 0
+        },
+        {
+          "id": "D",
+          "role": "Minimalist",
+          "points": 0,
+          "proposal": {
+            "title": "Menu first",
+            "idea": "Lead with a compact price list and an always-visible order button."
+          },
+          "review": {
+            "choice": "E",
+            "strength": "Pickup times help people plan around a lunch break.",
+            "concern": "Real-time availability needs a reliable kitchen feed."
+          },
+          "vote": {
+            "ranking": [
+              "A",
+              "B",
+              "C",
+              "E"
+            ],
+            "reason": "The classic menu feels familiar. Neon still keeps ordering easy."
+          },
+          "votes": 0
+        },
+        {
+          "id": "E",
+          "role": "Operator",
+          "points": 0,
+          "proposal": {
+            "title": "Pickup planner",
+            "idea": "Start with available pickup times, then show what is ready to order."
+          },
+          "review": {
+            "choice": "A",
+            "strength": "An old-school menu is familiar and easy to maintain.",
+            "concern": "A scanned menu would be hard to read on a phone."
+          },
+          "vote": {
+            "ranking": [
+              "C",
+              "B",
+              "A",
+              "D"
+            ],
+            "reason": "Photos answer questions about the menu quickly. My next choice is the neon site for its mobile ordering flow."
+          },
+          "votes": 0
+        }
+      ],
+      "winner": "B",
+      "margin": 1,
+      "rounds": [
+        {
+          "counts": {
+            "A": 2,
+            "B": 2,
+            "C": 1,
+            "D": 0,
+            "E": 0
+          },
+          "transfers": [],
+          "eliminated": [
+            "D",
+            "E"
+          ],
+          "tiebreak": false
+        },
+        {
+          "counts": {
+            "A": 2,
+            "B": 2,
+            "C": 1
+          },
+          "transfers": [],
+          "eliminated": [
+            "C"
+          ],
+          "tiebreak": false
+        },
+        {
+          "counts": {
+            "A": 2,
+            "B": 3
+          },
+          "transfers": [
+            {
+              "voter": "E",
+              "source": "C",
+              "target": "B"
+            }
+          ],
+          "eliminated": [],
+          "tiebreak": false
+        }
+      ]
+    }
+  ]
+}

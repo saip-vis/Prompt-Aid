@@ -10,6 +10,8 @@ struct ResultCard: ViewModifier {
 
 @MainActor struct BuildResultsView: View {
     @ObservedObject var session: BuildSession
+    @State private var pizzaReplay = false
+    private let replayID = "example:pizza-ranked"
     var pastRuns: [BuildRecord] {
         let saved = session.history.filter { $0.spec.root == session.root && $0.id != session.job?.id }
         if let current = session.job { return [current]+saved }
@@ -20,11 +22,13 @@ struct ResultCard: ViewModifier {
             HStack {
                 Text("Results").font(.title2).fontWeight(.medium)
                 Spacer()
-                if !pastRuns.isEmpty {
-                    Picker("Past runs",selection:Binding(get:{ session.job?.id ?? "" },set:{ id in
+                Group {
+                    Picker("Past runs",selection:Binding(get:{ pizzaReplay ? replayID : (session.job?.id ?? "") },set:{ id in
+                        if id == replayID { pizzaReplay = true; return }
                         if let record = pastRuns.first(where:{ $0.id == id }) { session.select(record) }
                     })) {
                         Text("Choose a run").tag("")
+                        Text("Pizza shop · Ranked voting demo").tag(replayID)
                         ForEach(pastRuns) { record in Text(record.historyLabel).tag(record.id) }
                     }.frame(maxWidth:260).disabled(session.active || session.busy)
                 }
@@ -72,6 +76,8 @@ struct ResultCard: ViewModifier {
                                 Image(systemName:"doc.text.magnifyingglass").font(.system(size:28)).foregroundStyle(.secondary)
                                 Text("Your results will appear here").font(.title3).fontWeight(.medium)
                                 Text(session.status.isEmpty ? "Describe a change on the left, choose your checks, and start building." : session.status).font(.body).foregroundStyle(.secondary).textSelection(.enabled)
+                                Button("Open pizza shop ranked voting demo") { pizzaReplay = true }
+                                    .disabled(session.active || session.busy)
                                 if !pastRuns.isEmpty { Text("You can also open a saved run above.").font(.caption).foregroundStyle(.secondary) }
                             }.modifier(ResultCard())
                         }
@@ -79,6 +85,12 @@ struct ResultCard: ViewModifier {
                 }.onChange(of:session.job?.id) { _ in proxy.scrollTo("top",anchor:.top) }
             }
         }.padding(.leading,8).frame(minWidth:350)
+        .sheet(isPresented:$pizzaReplay) {
+            CouncilView(session:session,client:nil,original:"",savedReplay:true)
+        }
+        .onAppear {
+            if CommandLine.arguments.contains("--pizza-replay") { pizzaReplay = true }
+        }
     }
 }
 
