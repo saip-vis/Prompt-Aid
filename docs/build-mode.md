@@ -35,7 +35,23 @@ that dependencies are available or that the suite covers your goal. Detected
 command checks have a two-minute timeout each. No recognized tests means a clear
 explanation; Build will not silently replace testing with an always-passing check.
 
-**Advanced options** contains a custom command/file check and attempt/time limits.
+Drafts save automatically on this Mac, separately for each exact project root,
+including the goal, constraints, chat excerpt, limits, starting-version preference,
+and check selection. Reopening restores the draft; switching projects restores that
+project’s draft. Approval and verification are never saved in drafts. Private draft
+files live in `~/.local/share/prompt-aid/drafts` (directory 0700, files 0600).
+Historical runs do not overwrite drafts. Choose **New session** to return to the
+draft, or retain the historical goal when that project has no saved draft.
+
+Start explains its first unmet requirement beside the approval checkbox. A failed
+start is shown there too and requires fresh approval before retrying. Refreshing
+checks retains selections that still exist; newly discovered checks are not
+silently approved. On reopening, a running session is reattached automatically
+(including a run for a different selected project), without starting another worker.
+
+Timed sessions show both time and cycle limits in the main form. They stop at
+whichever comes first, or earlier when complete or needing a decision. Regular
+build limits and a custom command/file check remain in **Advanced options**.
 Commands are executable/argument arrays, not implicitly evaluated shell strings.
 Quotes are supported; pipelines need an explicit shell. The native form can
 select multiple detected suites or one custom check; the API supports eight.

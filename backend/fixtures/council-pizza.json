@@ -1,0 +1,100 @@
+{
+  "id": "pizza-example",
+  "stage": "complete",
+  "groups": [
+    {
+      "name": "Pizza shop",
+      "focus": "Define the shop’s identity, signature pizzas and target customers. Is it a traditional neighborhood pizzeria, an artisan wood-fired restaurant or a lively late-night slice shop?",
+      "agents": [
+        {
+          "id": "1A",
+          "role": "Heritage",
+          "points": 0,
+          "proposal": {
+            "title": "Rosa’s Corner Pizza, a neighborhood family tradition",
+            "idea": "Make Rosa’s a family-run neighborhood pizzeria where little league teams gather after games and regulars pick up Friday night dinner. Give it two signature pies, Grandma Rosa’s square pan pizza with garlicky tomato sauce and fresh basil, and the thin-crust House Special with fennel sausage, roasted peppers and onions. Tell the story of how Rosa’s grandchildren still bake the square pies in her seasoned steel pans."
+          },
+          "review": {
+            "choice": "1B",
+            "strength": "The Friday midnight mystery slice gives late-night regulars a weekly ritual and a reason to revisit the website for the reveal.",
+            "concern": "A rotating mystery slice requires weekly menu updates. If the shop uses 2B’s online ordering layout, someone must also make the new slice available to order at midnight."
+          },
+          "vote": {
+            "choice": "1A",
+            "reason": "Rosa’s has a clear neighborhood audience, two distinctive signature pies and a memorable family story. The seasoned steel pans give the brand a personal touch, while the familiar menu suits repeat pickup orders without requiring weekly product launches."
+          },
+          "votes": 1
+        },
+        {
+          "id": "1B",
+          "role": "Futurist",
+          "points": 0,
+          "proposal": {
+            "title": "After Hours — a late-night slice shop with a cult following",
+            "idea": "Create After Hours, a bold, contemporary pizza shop for concertgoers, night-shift workers and friends chasing one last bite. Build its identity around oversized, crispy New York–style slices with unexpected combinations, including the Hot Signal with spicy pepperoni and chili honey, the Midnight Garden with charred mushrooms and miso butter, and a rotating mystery slice that debuts every Friday at midnight."
+          },
+          "review": {
+            "choice": "1A",
+            "strength": "Rosa’s seasoned steel pans give the family story a memorable detail that could anchor the homepage and make the signature square pizza stand out.",
+            "concern": "The nostalgic identity fits 2A’s familiar takeout layout, but pairing them risks a predictable first impression. The bold photography in 2B could help Rosa’s feel more contemporary."
+          },
+          "vote": {
+            "choice": "1B",
+            "reason": "After Hours has a distinctive contemporary identity, a clear late-night audience and signature slices that lend themselves to bold photography. The Friday mystery slice creates a memorable reason to return, though it requires weekly menu updates."
+          },
+          "votes": 1
+        }
+      ],
+      "winner": null,
+      "margin": 0
+    },
+    {
+      "name": "Website",
+      "focus": "Decide the primary visitor action and page layout. Should the site prioritize online ordering, showcase the menu or encourage in-person visits with location and opening hours?",
+      "agents": [
+        {
+          "id": "2A",
+          "role": "Heritage",
+          "points": 0,
+          "proposal": {
+            "title": "A neighborhood menu with pickup one tap away",
+            "idea": "Make ordering for pickup the primary action, with a sticky “Order for pickup” button and today’s hours beside the shop’s phone number. Lay out the homepage like a familiar takeout menu, opening with a short handwritten-style note from the team about today’s special, followed by the full menu with prices and a storefront photo with directions and weekly hours."
+          },
+          "review": {
+            "choice": "2B",
+            "strength": "Visible prices and an immediate “Add to order” button suit After Hours customers grabbing a quick bite after a concert or shift.",
+            "concern": "The oversized pizza photo and compact location details leave less room for Rosa’s family story and recognizable storefront, two cues that could make the site feel familiar to neighborhood regulars."
+          },
+          "vote": {
+            "choice": "2A",
+            "reason": "The familiar takeout menu, team note and storefront photo give the shop a personal neighborhood feel. Visible prices, hours and a persistent pickup button make it easy for regulars to reorder and newcomers to plan a visit."
+          },
+          "votes": 1
+        },
+        {
+          "id": "2B",
+          "role": "Futurist",
+          "points": 0,
+          "proposal": {
+            "title": "Open straight into an oversized, shoppable pizza menu",
+            "idea": "Make online ordering the primary action. Open with a giant, edge-cropped pizza photograph, oversized typography, and a visible price and “Add to order” button. Let visitors swipe through featured pizzas or jump to the full menu, with a sticky cart and compact pickup, delivery, location, and hours controls."
+          },
+          "review": {
+            "choice": "2A",
+            "strength": "The familiar takeout menu and persistent pickup button suit Rosa’s neighborhood identity and make repeat orders easy for busy families.",
+            "concern": "The handwritten welcome and conventional menu layout offer little visual surprise for After Hours, where a dramatic Friday midnight slice reveal could draw visitors back."
+          },
+          "vote": {
+            "choice": "2B",
+            "reason": "The oversized pizza photography creates a striking first impression, while visible prices and immediate ordering make the site practical. It suits After Hours’ midnight slice reveal and could give Rosa’s signature square pizza a contemporary spotlight."
+          },
+          "votes": 1
+        }
+      ],
+      "winner": null,
+      "margin": 0
+    }
+  ],
+  "message": "",
+  "completed": 4
+}

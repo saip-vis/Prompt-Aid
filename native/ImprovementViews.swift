@@ -5,7 +5,7 @@ import SwiftUI
     @ObservedObject var session: BuildSession
     var body: some View {
         VStack(alignment:.leading,spacing:10) {
-            Toggle("Timed improvement session",isOn:$session.timedMode)
+            Toggle("Timed improvement session",isOn:Binding(get:{ session.timedMode },set:{ session.timedMode = $0;session.maxTurns = $0 ? 6 : 3 }))
             if session.timedMode {
                 Text("Builder makes one improvement. Evaluator checks it and chooses the next step. Stops early when finished or when it needs your decision.").font(.caption).foregroundStyle(.secondary)
                 Picker("Focus",selection:$session.focus) {
@@ -19,6 +19,8 @@ import SwiftUI
                     Text("Ideator chooses a direction and relevant installed skills automatically. Research shares the session timer; no design approval interruptions.").font(.caption).foregroundStyle(.secondary)
                 }
                 Stepper("Up to \(session.minutes) minutes",value:$session.minutes,in:1...30)
+                Stepper("Up to \(session.maxTurns) improvement cycles",value:$session.maxTurns,in:1...20)
+                Text("Stops at whichever comes first: the time limit, cycle limit, completion, or a decision that needs you.").font(.caption).foregroundStyle(.secondary)
                 Toggle("Allow small feature additions within this goal",isOn:$session.allowFeatureAdditions).font(.caption)
                 Text("Original files stay untouched. Available UI-polish guidance is supplied to the builder. AI assessments still need your final review.").font(.caption).foregroundStyle(.secondary)
                 if !session.hasChecks { Text("No automated checks selected. The evaluator can review files, but results will remain unverified.").font(.caption).foregroundStyle(PromptAidTheme.tangerine) }
